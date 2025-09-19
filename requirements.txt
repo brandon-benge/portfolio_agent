@@ -1,0 +1,7 @@
+yfinance
+matplotlib
+PyYAML
+pandas
+
+WeasyPrint
+Pillow

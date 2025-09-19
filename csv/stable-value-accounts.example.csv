@@ -1,0 +1,3 @@
+platform,rate_of_return,current_value,type,owner
+EXAMPLEBANK,1.02,10000,Savings,Owner1
+EXAMPLECD,1.05,5000,CD,Owner2

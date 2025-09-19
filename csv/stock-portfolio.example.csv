@@ -1,0 +1,4 @@
+symbol,platform,units,type,owner
+EXAMPLE1,platform1,10,ETF,Owner1
+EXAMPLE2,platform2,20,Stock,Owner2
+EXAMPLE3,platform3,30,ETF,Owner1

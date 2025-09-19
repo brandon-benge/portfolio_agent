@@ -1,0 +1,15 @@
+# Logging level: set to DEBUG to see debug output, or INFO/WARNING/ERROR to suppress debug prints
+logging_level: INFO
+email: your_email@example.com  # Your email address for receiving reports (can be a single email or a list)
+retirement_year: 2045         # Your target retirement year
+create_download: false            # Set to true to create a html locally only
+
+
+# Use Gmail SMTP for sending email automatically
+use_gmail_smtp: true
+# Your Gmail address
+gmail_email: youraddress@gmail.com
+# Your Mac login name (for keychain lookup)
+gmail_keychain_user: your-mac-username
+# The service name you used in the keychain command (should be 'gmail_email')
+gmail_keychain_service: gmail_email

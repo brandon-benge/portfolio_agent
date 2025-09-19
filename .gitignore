@@ -1,0 +1,30 @@
+# Ignore sensitive and config files
+params.yaml
+csv/stock-portfolio.csv
+csv/stable-value-accounts.csv
+.env
+output/
+venv/
+__pycache__/
+# Ignore temp files, OS files, and editor files
+*.pyc
+*.pyo
+*.pyd
+*.DS_Store
+*.swp
+*.swo
+*.bak
+*.tmp
+# Ignore Jupyter/IPython checkpoints
+.ipynb_checkpoints/
+# Ignore test and coverage output
+htmlcov/
+.tox/
+.coverage
+.cache
+.pytest_cache/
+# Ignore log files
+*.log
+# Ignore system files
+Thumbs.db
+.DS_Store
