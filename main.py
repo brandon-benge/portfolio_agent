@@ -12,6 +12,8 @@ from email_utils import send_email
 from logging_utils import log
 import pandas as pd
 import yaml
+import sys
+import os
 
 def validate_config(config: dict) -> bool:
     """
@@ -50,17 +52,38 @@ def validate_csv_columns(file_path: str, required_columns: list[str]) -> bool:
             return False
     return True
 
-with open("params.yaml") as f:
-    config = yaml.safe_load(f)
-if not validate_config(config):
-    log("Invalid configuration. Exiting.", "ERROR")
-    exit(1)
-if not validate_csv_columns("csv/stock-portfolio.csv", ["symbol", "platform", "units", "type", "owner"]):
-    log("Invalid or missing columns in stock-portfolio.csv. Exiting.", "ERROR")
-    exit(1)
-if not validate_csv_columns("csv/stable-value-accounts.csv", ["platform", "rate_of_return", "current_value", "type", "owner"]):
-    log("Invalid or missing columns in stable-value-accounts.csv. Exiting.", "ERROR")
-    exit(1)
+
+def load_config(config_path: str = "params.yaml") -> dict:
+    if not os.path.isfile(config_path):
+        log(f"Config file not found: {config_path}", "ERROR")
+        exit(1)
+    with open(config_path) as f:
+        config = yaml.safe_load(f)
+    # Set default CSV paths if not present
+    if "stock_portfolio_csv" not in config:
+        config["stock_portfolio_csv"] = "csv/stock-portfolio.csv"
+    if "stable_value_accounts_csv" not in config:
+        config["stable_value_accounts_csv"] = "csv/stable-value-accounts.csv"
+    if not validate_config(config):
+        log("Invalid configuration. Exiting.", "ERROR")
+        exit(1)
+    return config
+
+def validate_inputs():
+    if not validate_csv_columns(config["stock_portfolio_csv"], ["symbol", "platform", "units", "type", "owner"]):
+        log(f"Invalid or missing columns in {config['stock_portfolio_csv']}. Exiting.", "ERROR")
+        exit(1)
+    if not validate_csv_columns(config["stable_value_accounts_csv"], ["platform", "rate_of_return", "current_value", "type", "owner"]):
+        log(f"Invalid or missing columns in {config['stable_value_accounts_csv']}. Exiting.", "ERROR")
+        exit(1)
+
+# Accept config path as first argument, else default
+if len(sys.argv) > 1:
+    config_path = sys.argv[1]
+else:
+    config_path = "params.yaml"
+config = load_config(config_path)
+validate_inputs()
 
 def main() -> None:
     """
@@ -74,10 +97,10 @@ def main() -> None:
     """
     log("Starting main workflow", "DEBUG")
     try:
-        df = pd.read_csv("csv/stock-portfolio.csv")
-        log("Loaded stock-portfolio.csv", "INFO")
+        df = pd.read_csv(config["stock_portfolio_csv"])
+        log(f"Loaded {config['stock_portfolio_csv']}", "INFO")
     except Exception as e:
-        log(f"Could not load stock-portfolio.csv: {e}", "ERROR")
+        log(f"Could not load {config['stock_portfolio_csv']}: {e}", "ERROR")
         return
     # Aggregate units for each unique combination
     df = df.groupby(["symbol", "platform", "type", "owner"], as_index=False)["units"].sum()
@@ -118,8 +141,8 @@ def main() -> None:
     years_left = config["retirement_year"] - pd.Timestamp.today().year
     projected_value_1yr = current_value * ((1 + cagr_1yr) ** years_left)
     try:
-        non_stock_df = pd.read_csv("csv/stable-value-accounts.csv")
-        log("Loaded stable-value-accounts.csv", "INFO")
+        non_stock_df = pd.read_csv(config["stable_value_accounts_csv"])
+        log(f"Loaded {config['stable_value_accounts_csv']}", "INFO")
         non_stock_df = non_stock_df.dropna(subset=["current_value", "rate_of_return"])
         non_stock_df["current_value"] = pd.to_numeric(non_stock_df["current_value"], errors="coerce").fillna(0)
         non_stock_df["rate_of_return"] = pd.to_numeric(non_stock_df["rate_of_return"], errors="coerce").fillna(1)
@@ -127,12 +150,12 @@ def main() -> None:
         non_stock_df["projected_value"] = non_stock_df["current_value"] * (non_stock_df["rate_of_return"] ** years_left)
         non_stock_projected = non_stock_df["projected_value"].sum()
     except FileNotFoundError as e:
-        log(f"stable-value-accounts.csv not found: {e}", "WARNING")
+        log(f"{config['stable_value_accounts_csv']} not found: {e}", "WARNING")
         non_stock_df = None
         non_stock_current = 0
         non_stock_projected = 0
     except Exception as e:
-        log(f"Error processing stable-value-accounts.csv: {e}", "ERROR")
+        log(f"Error processing {config['stable_value_accounts_csv']}: {e}", "ERROR")
         non_stock_df = None
         non_stock_current = 0
         non_stock_projected = 0

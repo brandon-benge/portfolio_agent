@@ -13,3 +13,8 @@ gmail_email: youraddress@gmail.com
 gmail_keychain_user: your-mac-username
 # The service name you used in the keychain command (should be 'gmail_email')
 gmail_keychain_service: gmail_email
+
+
+
+# stock_portfolio_csv: <path to file>
+# stable_value_accounts_csv: <path to file>

@@ -1,3 +1,4 @@
 #!/bin/bash
 source venv/bin/activate
-python main.py
+CONFIG_PATH=${1:-params.yaml}
+python main.py "$CONFIG_PATH"

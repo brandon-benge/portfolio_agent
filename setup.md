@@ -34,6 +34,33 @@ cp csv/non_stock_accounts.example.csv csv/stable-value-accounts.csv
 ```
 - Edit `params.yaml` and the CSV files in the `csv/` directory with your own email, retirement year, and portfolio info.
 
+## 4.1. Customizing Data File Locations
+
+You can now specify the full path to your portfolio CSV files in `params.yaml`. This allows you to keep your data files anywhere on your system, not just in the project directory.
+
+Add or edit these keys in your `params.yaml`:
+
+```yaml
+stock_portfolio_csv: /full/path/to/your/stock-portfolio.csv
+stable_value_accounts_csv: /full/path/to/your/stable-value-accounts.csv
+```
+
+- If these keys are not set, the defaults are:
+  - `csv/stock-portfolio.csv`
+  - `csv/stable-value-accounts.csv`
+- You can use absolute or relative paths.
+- This applies to both running with `./run.sh` and calling `main.py` directly.
+
+## 4.2. Passing a Custom Config File
+
+You can also pass a custom config file to the workflow:
+
+```
+./run.sh /path/to/your/params.yaml
+```
+
+If no config file is provided, `params.yaml` in the project root is used by default.
+
 ## 5. Run the Project
 
 ```
