@@ -15,6 +15,8 @@ gmail_keychain_user: your-mac-username
 gmail_keychain_service: gmail_email
 
 
+# Python virtual environment path (defaults to 'venv' if not specified)
+python_venv_path: venv
 
 # stock_portfolio_csv: <path to file>
 # stable_value_accounts_csv: <path to file>

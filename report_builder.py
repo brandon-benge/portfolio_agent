@@ -30,8 +30,10 @@ def build_non_stock_text_table(non_stock_df: pd.DataFrame) -> str:
             + '|' + f"${row.get('current_value',0):>{col_widths[4]-1},.2f}"
             + '|' + f"${row.get('projected_value',0):>{col_widths[5]-1},.2f}" + '|' + '\n'
         )
+    total_value = non_stock_df["current_value"].sum() if not non_stock_df.empty else 0
     return (
         "\n\nNon-Stock (Fixed Income) Accounts (Constant Values, update per run):\n"
+        + f"Total Value: ${total_value:,.2f}\n"
         + border_row()
         + header_row
         + border_row()
@@ -43,8 +45,10 @@ def build_non_stock_text_table(non_stock_df: pd.DataFrame) -> str:
 
 def build_non_stock_html_table(non_stock_df: pd.DataFrame) -> str:
     """Build an HTML table for non-stock (fixed income) accounts."""
-    html = """
+    total_value = non_stock_df["current_value"].sum() if not non_stock_df.empty else 0
+    html = f"""
     <h2>Non-Stock (Fixed Income) Accounts (Constant Values, update per run):</h2>
+    <div style='font-size:1.1em;color:#8f8;'>Total Value: ${total_value:,.2f}</div>
     <table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-family:monospace; background:#111; color:#ddd; border:1px solid #444;">
         <tr style="background:#333; color:#fff; padding:8px 10px; border:1px solid #555;">
             <th style="background:#333; color:#fff; padding:8px 10px; border:1px solid #555;">Platform</th><th style="background:#333; color:#fff; padding:8px 10px; border:1px solid #555;">Type</th><th style="background:#333; color:#fff; padding:8px 10px; border:1px solid #555;">Owner</th><th style="background:#333; color:#fff; padding:8px 10px; border:1px solid #555;">Rate</th><th style="background:#333; color:#fff; padding:8px 10px; border:1px solid #555;">Current Value</th><th style="background:#333; color:#fff; padding:8px 10px; border:1px solid #555;">Projected Value</th>
@@ -118,9 +122,56 @@ def build_html_summary(
     if non_stock_df is not None and not non_stock_df.empty:
         html += build_non_stock_html_table(non_stock_df)
 
-    # Append additional charts section
+    # Calculate and display stock portfolio value summary (current value in dollars)
+    stock_portfolio_value = None
+    etf_value = 0
+    ira_value = 0
+    try:
+        import pandas as pd
+        import yaml
+        import os
+        config_path = "params.yaml"
+        if os.path.exists(config_path):
+            with open(config_path) as f:
+                config = yaml.safe_load(f)
+            stock_csv = config.get("stock_portfolio_csv", "csv/stock-portfolio.csv")
+            if os.path.exists(stock_csv):
+                stock_df = pd.read_csv(stock_csv)
+                if not stock_df.empty and "symbol" in stock_df.columns and "units" in stock_df.columns and "type" in stock_df.columns:
+                    import yfinance as yf
+                    for idx, row in stock_df.iterrows():
+                        symbol = row["symbol"]
+                        units = row["units"]
+                        type_ = str(row["type"]).strip().lower()
+                        try:
+                            ticker = yf.Ticker(symbol)
+                            price = ticker.history(period="1d")["Close"][-1]
+                            value = units * price
+                            if type_ == "etf":
+                                etf_value += value
+                            elif type_ in ["ira", "roth-ira"]:
+                                ira_value += value
+                            else:
+                                etf_value += value  # Default to spendable if not IRA
+                        except Exception:
+                            pass
+                    stock_portfolio_value = etf_value + ira_value
+    except Exception:
+        pass
+
+    # Append additional investments section
     html += """
-    <h2>Additional Portfolio Charts</h2>
+    <h2>Additional Investments:</h2>
+    """
+    if stock_portfolio_value is not None and stock_portfolio_value > 0:
+        html += (
+            f"<div style='font-size:1.1em;color:#8cf;'>"
+            f"Stock Portfolio Total Current Value: ${stock_portfolio_value:,.2f} &nbsp;|&nbsp; "
+            f"Spendable Now (ETF): ${etf_value:,.2f} &nbsp;|&nbsp; "
+            f"Retirement (IRA/Roth-IRA): ${ira_value:,.2f}"
+            f"</div>"
+        )
+    html += """
     <table style='width:100%;border-collapse:separate;border-spacing:32px 0;'>
         <tr>
             <td style='vertical-align:top;text-align:left;'>
