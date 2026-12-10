@@ -327,7 +327,7 @@ def write_workbook(
 
     ws = sheet(STOCKS, ["Symbol", "Provider", "Units", "Type", "Owner", "Notes"],
                [[r["symbol"], r["platform"], float(r["units"]), r["type"], r["owner"], None] for _, r in stocks.iterrows()],
-               [12, 18, 12, 14, 14, 40], {"C": "#,##0.####"})
+               [12, 18, 12, 14, 14, 40])
     dv = DataValidation(type="list", formula1='"' + ",".join(TYPE_CHOICES) + '"', allow_blank=True, showErrorMessage=False)
     ws.add_data_validation(dv)
     dv.add("D2:D500")
