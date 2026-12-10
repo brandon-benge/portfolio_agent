@@ -11,6 +11,8 @@ Config shape (params.yaml):
         value: 500000             # estimated market value
         mortgage_balance: 300000  # remaining principal
         owner: Joint              # optional
+        url: https://...          # optional: page with the home's value estimate
+        mortgage_url: https://... # optional: your mortgage servicer's site
 
 Update `value` and `mortgage_balance` whenever you have a new estimate or
 statement; each run records them in the history so you can see the trend.
@@ -19,6 +21,7 @@ statement; each run records them in the history so you can see the trend.
 from typing import Any, Dict, List, Optional
 
 from logging_utils import log
+from links import clean_url
 
 
 def load_real_estate(config: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -43,6 +46,8 @@ def load_real_estate(config: Dict[str, Any]) -> List[Dict[str, Any]]:
             "value": value,
             "mortgage_balance": mortgage,
             "equity": value - mortgage,
+            "url": clean_url(item.get("url")),
+            "mortgage_url": clean_url(item.get("mortgage_url")),
         })
     return properties
 

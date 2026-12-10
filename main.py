@@ -11,6 +11,7 @@ from report_builder import build_email_summary
 from email_utils import send_email
 from logging_utils import log
 from net_worth import load_real_estate, build_net_worth
+from links import load_platform_links
 from history import record_snapshot, previous_snapshot, unit_changes, load_history
 from interactive_report import build_report_data, render_interactive_report
 from datetime import date
@@ -180,6 +181,7 @@ def main() -> None:
 
     # Net worth: investments + cash/fixed income + home value - mortgage
     properties = load_real_estate(config)
+    platform_links = load_platform_links(config)
     net_worth = build_net_worth(current_value, non_stock_current, properties)
     log(f"Net worth: {net_worth['net_worth']:,.2f}", "INFO")
 
@@ -210,6 +212,7 @@ def main() -> None:
             previous_net_worth=prev_net_worth,
             holdings_history=holdings_history,
             net_worth_history=net_worth_history,
+            platform_links=platform_links,
         )
         render_interactive_report(report_data, interactive_path)
         log(f"Interactive report written: file://{os.path.abspath(interactive_path)}", "INFO")
@@ -230,6 +233,7 @@ def main() -> None:
         previous_net_worth=prev_net_worth,
         changes_df=changes_df,
         interactive_filename=os.path.basename(interactive_path) if interactive_path else None,
+        links=platform_links,
     )
     recipients = config["email"]
     if isinstance(recipients, str):

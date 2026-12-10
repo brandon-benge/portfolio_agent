@@ -75,7 +75,22 @@ real_estate:
 
 Net worth = investments + cash/fixed income + home value − mortgage. Update the two numbers whenever you have a new estimate or statement. They appear at the top of the email and in the interactive report. The retirement projection still covers investments and cash only, not the home.
 
-## 4.4. History and the Interactive Report
+## 4.4. Links to Your Providers
+
+Add each provider's website so you can click straight through to see the money:
+
+```yaml
+platform_links:
+  Fidelity: https://www.fidelity.com/
+  Vanguard: https://investor.vanguard.com/
+```
+
+- Names must match the `platform` column in your CSV files (case doesn't matter).
+- A `real_estate` entry can also have `url` (a home-value estimate page) and `mortgage_url` (your mortgage servicer).
+- The links appear in the email's "Your Accounts" list and in the tables, and in the interactive report's "Your accounts" section, which also shows how much is at each provider. Providers without a link are listed so you know what's missing.
+- Only `http://` and `https://` links are accepted. Use the address you'd type yourself, not one copied from an email.
+
+## 4.5. History and the Interactive Report
 
 - Each run saves a dated snapshot to `history/` (git-ignored): `holdings_history.csv` (units, price and value per holding) and `net_worth_history.csv`. Re-running on the same day replaces that day's snapshot. These files are your record of change over time, so back them up and don't delete them. Update the units in `stock-portfolio.csv` when you buy, sell or vest shares. The next report will show what changed.
 - The email includes an attachment, `portfolio_report_YYYY-MM-DD.html`. Open it in a web browser (desktop works best; on a phone, save it to Files and open it in Safari) to filter by owner, platform, type or symbol, hover over charts, sort tables, and compare any two past reports. A copy is also saved in `output/`.

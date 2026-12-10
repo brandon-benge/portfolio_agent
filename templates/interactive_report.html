@@ -9,7 +9,7 @@
     color-scheme: light;
     --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666;
     --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10); --hover: rgba(11,11,11,0.04);
-    --up: #006c10; --down: #c02c2d;
+    --up: #006c10; --down: #c02c2d; --link: #1757ac;
     --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
   }
   @media (prefers-color-scheme: dark) {
@@ -17,7 +17,7 @@
       color-scheme: dark;
       --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
       --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10); --hover: rgba(255,255,255,0.05);
-      --up: #53c556; --down: #eb6263;
+      --up: #53c556; --down: #eb6263; --link: #84b9f3;
       --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
     }
   }
@@ -85,6 +85,15 @@
   tbody tr.clickable { cursor: pointer; }
   tbody tr.clickable:hover { background: var(--hover); }
   tfoot td { font-weight: 650; border-top: 1px solid var(--axis); border-bottom: 0; }
+  a { color: var(--link); }
+  .accounts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 12px; }
+  .acct { display: block; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; text-decoration: none; color: var(--text-primary); }
+  a.acct:hover, a.acct:focus-visible { background: var(--hover); border-color: var(--link); }
+  .acct .a-name { font-weight: 650; }
+  a.acct .a-name { color: var(--link); }
+  a.acct .a-name::after { content: " ↗"; font-weight: 400; }
+  .acct .a-val { font-variant-numeric: tabular-nums; }
+  .acct .a-note { color: var(--text-secondary); font-size: .8rem; }
   footer { color: var(--text-secondary); font-size: .8rem; margin-top: 24px; }
   @media print { nav.toc, .filters { display: none; } section { break-inside: avoid; } }
 </style>
@@ -97,6 +106,7 @@
   </header>
   <nav class="toc" aria-label="Sections">
     <a href="#networth">Net worth</a>
+    <a href="#accounts">Your accounts</a>
     <a href="#investments">Investments</a>
     <a href="#overtime">Change over time</a>
     <a href="#cash">Cash &amp; fixed income</a>
@@ -113,6 +123,13 @@
     <div class="legend" id="nw-legend"></div>
     <div class="bars" id="nw-bars"></div>
     <div class="chart" id="nw-bars-chart"></div>
+  </section>
+
+  <section id="accounts" aria-labelledby="h-acct">
+    <h2 id="h-acct">Your accounts</h2>
+    <div class="sub">Where the money is. Click a provider to open its website in a new tab and check the live balance.</div>
+    <div class="accounts" id="accounts-list"></div>
+    <div class="caveat" id="accounts-missing"></div>
   </section>
 
   <section id="investments" aria-labelledby="h-inv">
@@ -188,6 +205,20 @@
     var e = document.createElementNS(SVGNS, tag);
     if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]);
     return e;
+  }
+  function safeUrl(u) { return typeof u === "string" && /^https?:\/\/[^\s]+$/i.test(u) ? u : null; }
+  function platformUrl(name) {
+    var t = String(name).trim().toLowerCase(), links = D.links || {};
+    for (var k in links) if (k.trim().toLowerCase() === t) return safeUrl(links[k]);
+    return null;
+  }
+  function linkTo(text, url) {
+    url = safeUrl(url);
+    if (!url) return document.createTextNode(text);
+    var a = el("a", { href: url, target: "_blank", rel: "noopener noreferrer", title: "Open " + text + " in a new tab" }, text);
+    a.addEventListener("click", function (e) { e.stopPropagation(); });
+    a.addEventListener("keydown", function (e) { e.stopPropagation(); });
+    return a;
   }
   function colorVar(i) { return "var(" + SLOTS[i % SLOTS.length] + ")"; }
   function deltaSpan(v, f) {
@@ -465,6 +496,34 @@
     bars.appendChild(tip);
   })();
 
+  // ---------- Your accounts ----------
+  (function accounts() {
+    var byPlat = {};
+    function add(name, v, kind) {
+      var k = String(name).trim().toLowerCase();
+      byPlat[k] = byPlat[k] || { name: String(name).trim(), value: 0, kinds: {} };
+      byPlat[k].value += v; byPlat[k].kinds[kind] = true;
+    }
+    D.holdings.forEach(function (h) { add(h.platform, h.value, "investments"); });
+    D.stable.forEach(function (c) { add(c.platform, c.value, "cash"); });
+    var cards = Object.keys(byPlat).map(function (k) { return byPlat[k]; }).sort(function (a, b) { return b.value - a.value; });
+    D.properties.forEach(function (p) {
+      if (p.mortgage_url || p.mortgage_balance) cards.push({ name: p.name + " mortgage", value: -p.mortgage_balance, url: p.mortgage_url, note: "owed" });
+      if (p.url) cards.push({ name: p.name + " value estimate", value: p.value, url: p.url, note: "estimated value" });
+    });
+    var list = document.getElementById("accounts-list"), missing = [];
+    cards.forEach(function (c) {
+      var url = c.url !== undefined ? safeUrl(c.url) : platformUrl(c.name);
+      var card = url ? el("a", { class: "acct", href: url, target: "_blank", rel: "noopener noreferrer" }) : el("div", { class: "acct" });
+      card.appendChild(el("div", { class: "a-name" }, c.name));
+      card.appendChild(el("div", { class: "a-val" }, (c.value < 0 ? "−" : "") + usd0.format(Math.abs(c.value))));
+      card.appendChild(el("div", { class: "a-note" }, c.note || Object.keys(c.kinds).join(" & ") + (url ? "" : " · no link set")));
+      list.appendChild(card);
+      if (!url && !c.note) missing.push(c.name);
+    });
+    if (missing.length) document.getElementById("accounts-missing").textContent = "No link set for " + missing.join(", ") + ". Add them under platform_links in params.yaml.";
+  })();
+
   // ---------- Investments explorer ----------
   var H = D.holdings;
   var dateSet = new Set();
@@ -550,7 +609,7 @@
     if (first > 0) { sumEl.appendChild(deltaSpan(last - first, usd0)); sumEl.appendChild(document.createTextNode(" (" + pct((last - first) / first * 100) + ") over this range")); }
 
     var cols = [
-      { key: "symbol", label: "Symbol" }, { key: "owner", label: "Owner" }, { key: "platform", label: "Platform" }, { key: "type", label: "Type" },
+      { key: "symbol", label: "Symbol" }, { key: "owner", label: "Owner" }, { key: "platform", label: "Platform", render: function (r) { return linkTo(r.platform, platformUrl(r.platform)); } }, { key: "type", label: "Type" },
       { key: "units", label: "Units", num: true, render: function (r) { return num.format(r.units); } },
       { key: "units_change", label: "Units since last", num: true, sortValue: function (r) { return r.units_prev == null ? null : r.units - r.units_prev; }, render: function (r) {
           if (r.units_prev == null) return D.previous ? "new" : "—";
@@ -661,7 +720,7 @@
     else {
       var tot = cash.reduce(function (a, r) { return a + r.value; }, 0);
       renderTable(t, [
-        { key: "platform", label: "Account" }, { key: "type", label: "Type" }, { key: "owner", label: "Owner" },
+        { key: "platform", label: "Account", render: function (r) { return linkTo(r.platform, platformUrl(r.platform)); } }, { key: "type", label: "Type" }, { key: "owner", label: "Owner" },
         { key: "rate", label: "Growth / yr", num: true, render: function (r) { return pct((r.rate - 1) * 100); } },
         { key: "value", label: "Value", num: true, render: function (r) { return usd0.format(r.value); } },
         { key: "projected", label: "At retirement", num: true, render: function (r) { return r.projected == null ? "" : usd0.format(r.projected); } }
@@ -671,9 +730,9 @@
     if (!homes.length) { ht.replaceWith(el("div", { class: "empty" }, "No home entered. Add a real_estate entry to params.yaml.")); }
     else {
       renderTable(ht, [
-        { key: "name", label: "Property" }, { key: "owner", label: "Owner" },
+        { key: "name", label: "Property", render: function (r) { return linkTo(r.name, r.url); } }, { key: "owner", label: "Owner" },
         { key: "value", label: "Est. value", num: true, render: function (r) { return usd0.format(r.value); } },
-        { key: "mortgage_balance", label: "Mortgage", num: true, render: function (r) { return usd0.format(r.mortgage_balance); } },
+        { key: "mortgage_balance", label: "Mortgage", num: true, render: function (r) { var f = el("span"); f.appendChild(linkTo(usd0.format(r.mortgage_balance), r.mortgage_url)); return f; } },
         { key: "equity", label: "Equity", num: true, render: function (r) { return usd0.format(r.equity); } },
         { key: "ltv", label: "Loan-to-value", num: true, sortValue: function (r) { return r.value ? r.mortgage_balance / r.value : null; }, render: function (r) { return r.value ? (r.mortgage_balance / r.value * 100).toFixed(0) + "%" : ""; } }
       ], homes, { sortKey: "value" });

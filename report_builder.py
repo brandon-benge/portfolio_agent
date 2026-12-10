@@ -9,6 +9,7 @@ import pandas as pd
 from typing import Optional, Dict, List
 from datetime import datetime
 from logging_utils import log
+from links import html_link, link_for
 
 
 def build_non_stock_text_table(non_stock_df: pd.DataFrame) -> str:
@@ -43,7 +44,7 @@ def build_non_stock_text_table(non_stock_df: pd.DataFrame) -> str:
     )
 
 
-def build_non_stock_html_table(non_stock_df: pd.DataFrame) -> str:
+def build_non_stock_html_table(non_stock_df: pd.DataFrame, links: Optional[Dict[str, str]] = None) -> str:
     """Build an HTML table for non-stock (fixed income) accounts."""
     total_value = non_stock_df["current_value"].sum() if not non_stock_df.empty else 0
     html = f"""
@@ -56,7 +57,7 @@ def build_non_stock_html_table(non_stock_df: pd.DataFrame) -> str:
     """
     for _, row in non_stock_df.iterrows():
         html += f"<tr>"
-        html += f"<td style='padding:8px 10px; border:1px solid #555; text-align:left;'>{row.get('platform','')}</td>"
+        html += f"<td style='padding:8px 10px; border:1px solid #555; text-align:left;'>{html_link(row.get('platform',''), link_for(row.get('platform',''), links or {}))}</td>"
         html += f"<td style='padding:8px 10px; border:1px solid #555; text-align:left;'>{row.get('type','')}</td>"
         html += f"<td style='padding:8px 10px; border:1px solid #555; text-align:left;'>{row.get('owner','')}</td>"
         html += f"<td style='padding:8px 10px; border:1px solid #555; text-align:left;'>{row.get('rate_of_return',0):.4f}</td>"
@@ -105,6 +106,12 @@ def build_net_worth_html(
         ("Mortgage", "mortgage_balance", -1),
     ]
     change_th = f"<th style='{TH}'>Effect on net worth since {previous_date}</th>" if has_prev else ""
+    if len(properties) == 1:
+        p = properties[0]
+        rows = [
+            (html_link(label, p.get("url")) if key == "home_value" else html_link(label, p.get("mortgage_url")) if key == "mortgage_balance" else label, key, sign)
+            for label, key, sign in rows
+        ]
     body = ""
     for label, key, sign in rows:
         value = net_worth.get(key, 0.0)
@@ -138,7 +145,39 @@ def build_net_worth_html(
     return html
 
 
-def build_changes_html(previous_date: str, changes_df: Optional[pd.DataFrame], limit: int = 10) -> str:
+def build_accounts_html(
+    platforms: List[str],
+    links: Dict[str, str],
+    properties: List[Dict],
+) -> str:
+    """A row of links to every provider holding money, for quick access."""
+    items = []
+    missing = []
+    for name in platforms:
+        url = link_for(name, links)
+        if url:
+            items.append(html_link(name, url))
+        else:
+            missing.append(name)
+    for p in properties:
+        if p.get("mortgage_url"):
+            items.append(html_link(f"{p['name']} mortgage", p["mortgage_url"]))
+        if p.get("url"):
+            items.append(html_link(f"{p['name']} value estimate", p["url"]))
+    if not items and not missing:
+        return ""
+    html_out = "<h2>Your Accounts</h2><div style='line-height:2;'>" + " &nbsp;&middot;&nbsp; ".join(items) + "</div>"
+    if missing:
+        import html as _html
+        html_out += (
+            "<div style='color:#aaa;font-size:0.9em;'>No link set for: "
+            + ", ".join(_html.escape(str(m)) for m in missing)
+            + ". Add them under platform_links in params.yaml.</div>"
+        )
+    return html_out
+
+
+def build_changes_html(previous_date: str, changes_df: Optional[pd.DataFrame], limit: int = 10, links: Optional[Dict[str, str]] = None) -> str:
     """List holdings whose units changed since the previous snapshot."""
     html = f"<h2>Units Changed Since {previous_date}</h2>"
     if changes_df is None or changes_df.empty:
@@ -148,7 +187,7 @@ def build_changes_html(previous_date: str, changes_df: Optional[pd.DataFrame], l
         du = r["units_change"]
         color = "#6d6" if du > 0 else "#f77"
         rows += (
-            f"<tr><td style='{TD}'>{r['symbol']}</td><td style='{TD}'>{r['owner']}</td><td style='{TD}'>{r['platform']}</td>"
+            f"<tr><td style='{TD}'>{r['symbol']}</td><td style='{TD}'>{r['owner']}</td><td style='{TD}'>{html_link(r['platform'], link_for(r['platform'], links or {}))}</td>"
             f"<td style='{TD_NUM}'>{r['units_prev']:,.4g}</td><td style='{TD_NUM}'>{r['units']:,.4g}</td>"
             f"<td style='{TD_NUM}'><span style='color:{color}'>{du:+,.4g}</span></td></tr>"
         )
@@ -178,6 +217,7 @@ def build_html_summary(
     previous_net_worth: Optional[Dict] = None,
     changes_df: Optional[pd.DataFrame] = None,
     interactive_filename: Optional[str] = None,
+    links: Optional[Dict[str, str]] = None,
 ) -> str:
     """Build the HTML summary for the email report.
 
@@ -202,8 +242,14 @@ def build_html_summary(
     html = ""
     if net_worth is not None:
         html += build_net_worth_html(net_worth, properties or [], previous_date, previous_net_worth, interactive_filename)
+    platforms: List[str] = []
+    for frame in (holdings_df, non_stock_df):
+        if frame is not None and not frame.empty and "platform" in frame.columns:
+            platforms += [str(p) for p in frame["platform"].dropna().unique()]
+    platforms = sorted(set(platforms), key=str.lower)
+    html += build_accounts_html(platforms, links or {}, properties or [])
     if previous_date is not None:
-        html += build_changes_html(previous_date, changes_df)
+        html += build_changes_html(previous_date, changes_df, links=links)
     html += summary_block + f"""
     <div style='width:100%;display:flex;flex-direction:row;justify-content:flex-start;align-items:flex-start;gap:32px;margin-bottom:2em;'>
         <div style='flex:0 0 320px;min-width:220px;max-width:320px;text-align:left;'>
@@ -225,7 +271,7 @@ def build_html_summary(
 
     # Append non-stock accounts section if available
     if non_stock_df is not None and not non_stock_df.empty:
-        html += build_non_stock_html_table(non_stock_df)
+        html += build_non_stock_html_table(non_stock_df, links)
 
     # Split the stock portfolio into spendable (taxable) vs retirement accounts,
     # using the values already computed in main.py (no second price lookup).
@@ -313,7 +359,7 @@ def build_email_summary(
 ) -> str:
     """Build the email HTML. `extra` is passed through to build_html_summary
     (holdings_df, net_worth, properties, previous_date, previous_net_worth,
-    changes_df, interactive_filename)."""
+    changes_df, interactive_filename, links)."""
     min_val = min(projected_value, projected_value_1yr)
     max_val = max(projected_value, projected_value_1yr)
     retirement_year = None

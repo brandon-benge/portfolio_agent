@@ -12,6 +12,7 @@ Portfolio Agent is a secure, automated portfolio reporting tool for multi-owner,
 - Net worth: includes home value and mortgage balance alongside investments and cash
 - Change over time: records a dated snapshot of units and net worth on every run, and shows what changed since the last report
 - Interactive HTML report attached to the email (filters, hover tooltips, sortable tables, compare any two reports)
+- Clickable links to each provider's website in the email and the interactive report
 - Configurable via `params.yaml`
 - Logging with adjustable verbosity
 

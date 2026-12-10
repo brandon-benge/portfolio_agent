@@ -42,3 +42,14 @@ history_dir: history
 # attached to the email (email clients can't run interactive content inline).
 interactive_report: true
 report_output_dir: output
+
+# --- Links to your providers -----------------------------------------------
+# Names must match the `platform` column in your CSVs (case doesn't matter).
+# They become clickable in the email and the interactive report. Use the
+# provider's own login page; only http(s) links are accepted.
+platform_links:
+  platform1: https://www.example.com/login
+  EXAMPLEBANK: https://www.examplebank.com/login
+# Real-estate entries can also have:
+#   url: https://...           # page with the home's value estimate
+#   mortgage_url: https://...  # your mortgage servicer's login page
