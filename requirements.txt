@@ -5,3 +5,5 @@ pandas
 
 WeasyPrint
 Pillow
+gspread
+openpyxl

@@ -18,6 +18,14 @@ gmail_keychain_service: gmail_email
 # Python virtual environment path (defaults to 'venv' if not specified)
 python_venv_path: venv
 
+# --- Inputs from a shared Google Sheet (recommended) ------------------------
+# When google_sheet is set, stocks, cash & fixed income, home/mortgage and
+# provider links all come from the Sheet. The CSV paths, real_estate and
+# platform_links below are then ignored. See setup.md, section 4.
+# google_sheet: https://docs.google.com/spreadsheets/d/<id>/edit
+# google_service_account_file: ~/.config/portfolio_agent/service-account.json
+
+# --- Or: inputs from local CSV files + this file ---------------------------
 # stock_portfolio_csv: <path to file>
 # stable_value_accounts_csv: <path to file>
 

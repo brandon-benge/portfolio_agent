@@ -22,7 +22,48 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## 4. Configure Your Data Files
+## 4. Keep Your Inputs in a Shared Google Sheet (recommended)
+
+All inputs (stocks, cash & fixed income, home and mortgage, provider links) can live in one Google Sheet that you and your family edit together. The program reads it with read-only access each time it runs.
+
+### 4a. Create the Sheet
+
+1. Make a starter file. If you already use the CSV files, pre-fill it from them:
+   ```
+   python sheet_inputs.py template portfolio-inputs.xlsx --from-config params.yaml
+   ```
+   (or `python sheet_inputs.py template portfolio-inputs.xlsx` for example rows only).
+2. Upload it to Google Drive. Right-click it and choose **Open with > Google Sheets**, then **File > Save as Google Sheets**. Delete the uploaded .xlsx afterwards so there's only one copy.
+3. Tabs: **Stocks**, **Cash & Fixed Income**, **Home**, **Providers** (plus a **Read Me**). Keep the tab names and header rows. Extra columns like *Notes* are fine.
+4. Share the Sheet with your family as **Editors**.
+
+### 4b. Give the program read-only access (one time)
+
+The program signs in as a Google *service account*, a robot account that can only see what you share with it. A personal Google login would need re-approving every 7 days for a personal script like this. A service account key doesn't.
+
+1. Go to https://console.cloud.google.com/ and create a project (e.g. "portfolio-agent").
+2. **APIs & Services > Library**: enable **Google Sheets API**.
+3. **IAM & Admin > Service Accounts > Create service account** (any name, no roles needed).
+4. Open it, go to **Keys > Add key > Create new key > JSON**. A .json file downloads.
+5. Move the key somewhere private, outside this project, and lock it down:
+   ```sh
+   mkdir -p ~/.config/portfolio_agent
+   mv ~/Downloads/<downloaded-key>.json ~/.config/portfolio_agent/service-account.json
+   chmod 600 ~/.config/portfolio_agent/service-account.json
+   ```
+6. Copy the service account's email (it ends in `iam.gserviceaccount.com`). Share the Google Sheet with it as **Viewer**.
+7. In `params.yaml`:
+   ```yaml
+   google_sheet: https://docs.google.com/spreadsheets/d/<id>/edit
+   google_service_account_file: ~/.config/portfolio_agent/service-account.json
+   ```
+8. Check it: `python sheet_inputs.py check params.yaml` prints exactly what the program will use.
+
+Treat the key file like a password. Anyone who has it can read the Sheet. To revoke access, delete the key in the Cloud Console or unshare the Sheet.
+
+**Tips for editing the Sheet:** keep *Annual Growth %* formatted as a percentage (e.g. 4.50%). Change *Units* when you buy, sell or vest shares; each report records them, so changes show up over time.
+
+## 4-alt. Or Configure Local Data Files
 
 - Copy the example files and fill in your own data:
 
@@ -63,7 +104,7 @@ If no config file is provided, `params.yaml` in the project root is used by defa
 
 ## 4.3. Net Worth (Home and Mortgage)
 
-Add your home's estimated value and remaining mortgage balance to `params.yaml`:
+With the Google Sheet, use the **Home** tab. Otherwise, add your home's estimated value and remaining mortgage balance to `params.yaml`:
 
 ```yaml
 real_estate:
@@ -77,7 +118,7 @@ Net worth = investments + cash/fixed income + home value − mortgage. Update th
 
 ## 4.4. Links to Your Providers
 
-Add each provider's website so you can click straight through to see the money:
+With the Google Sheet, use the **Providers** tab. Otherwise, add each provider's website so you can click straight through to see the money:
 
 ```yaml
 platform_links:

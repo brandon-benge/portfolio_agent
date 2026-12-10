@@ -29,3 +29,5 @@ htmlcov/
 Thumbs.db
 .DS_Store
 history/
+# Google service account keys
+*service-account*.json

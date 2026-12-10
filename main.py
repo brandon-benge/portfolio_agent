@@ -74,7 +74,39 @@ def load_config(config_path: str = "params.yaml") -> dict:
         exit(1)
     return config
 
-def validate_inputs():
+def load_inputs() -> dict:
+    """
+    Load holdings, cash accounts, real estate and provider links.
+    Source: the Google Sheet if `google_sheet` is set, else the CSV files and params.yaml.
+    Returns {"stocks": DataFrame, "stable": DataFrame | None, "source": str}; real estate
+    and links from the Sheet are placed in config (overriding params.yaml).
+    """
+    if config.get("google_sheet"):
+        from sheet_inputs import read_google_sheet, WorkbookError
+        try:
+            data = read_google_sheet(config["google_sheet"], config.get("google_service_account_file"))
+        except WorkbookError as e:
+            log(str(e), "ERROR")
+            exit(1)
+        if data["real_estate"]:
+            config["real_estate"] = data["real_estate"]
+        if data["platform_links"]:
+            config["platform_links"] = data["platform_links"]
+        return {"stocks": data["stocks"], "stable": data["stable"], "source": "the Google Sheet"}
+
+    validate_csv_inputs()
+    stocks = pd.read_csv(config["stock_portfolio_csv"])
+    log(f"Loaded {config['stock_portfolio_csv']}", "INFO")
+    try:
+        stable = pd.read_csv(config["stable_value_accounts_csv"])
+        log(f"Loaded {config['stable_value_accounts_csv']}", "INFO")
+    except FileNotFoundError as e:
+        log(f"{config['stable_value_accounts_csv']} not found: {e}", "WARNING")
+        stable = None
+    return {"stocks": stocks, "stable": stable, "source": config["stable_value_accounts_csv"]}
+
+
+def validate_csv_inputs():
     if not validate_csv_columns(config["stock_portfolio_csv"], ["symbol", "platform", "units", "type", "owner"]):
         log(f"Invalid or missing columns in {config['stock_portfolio_csv']}. Exiting.", "ERROR")
         exit(1)
@@ -88,7 +120,6 @@ if len(sys.argv) > 1:
 else:
     config_path = "params.yaml"
 config = load_config(config_path)
-validate_inputs()
 
 def main() -> None:
     """
@@ -101,12 +132,8 @@ def main() -> None:
     - Sends email or creates HTML download
     """
     log("Starting main workflow", "DEBUG")
-    try:
-        df = pd.read_csv(config["stock_portfolio_csv"])
-        log(f"Loaded {config['stock_portfolio_csv']}", "INFO")
-    except Exception as e:
-        log(f"Could not load {config['stock_portfolio_csv']}: {e}", "ERROR")
-        return
+    inputs = load_inputs()
+    df = inputs["stocks"]
     # Aggregate units for each unique combination
     df = df.groupby(["symbol", "platform", "type", "owner"], as_index=False)["units"].sum()
     tickers = df["symbol"].unique().tolist()
@@ -155,8 +182,9 @@ def main() -> None:
     years_left = config["retirement_year"] - pd.Timestamp.today().year
     projected_value_1yr = current_value * ((1 + cagr_1yr) ** years_left)
     try:
-        non_stock_df = pd.read_csv(config["stable_value_accounts_csv"])
-        log(f"Loaded {config['stable_value_accounts_csv']}", "INFO")
+        non_stock_df = inputs["stable"]
+        if non_stock_df is None:
+            raise FileNotFoundError("no cash & fixed income accounts")
         non_stock_df = non_stock_df.dropna(subset=["current_value", "rate_of_return"])
         non_stock_df["current_value"] = pd.to_numeric(non_stock_df["current_value"], errors="coerce").fillna(0)
         non_stock_df["rate_of_return"] = pd.to_numeric(non_stock_df["rate_of_return"], errors="coerce").fillna(1)
@@ -164,12 +192,12 @@ def main() -> None:
         non_stock_df["projected_value"] = non_stock_df["current_value"] * (non_stock_df["rate_of_return"] ** years_left)
         non_stock_projected = non_stock_df["projected_value"].sum()
     except FileNotFoundError as e:
-        log(f"{config['stable_value_accounts_csv']} not found: {e}", "WARNING")
+        log(f"No cash & fixed income accounts loaded: {e}", "WARNING")
         non_stock_df = None
         non_stock_current = 0
         non_stock_projected = 0
     except Exception as e:
-        log(f"Error processing {config['stable_value_accounts_csv']}: {e}", "ERROR")
+        log(f"Error processing cash & fixed income accounts from {inputs['source']}: {e}", "ERROR")
         non_stock_df = None
         non_stock_current = 0
         non_stock_projected = 0
