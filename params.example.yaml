@@ -20,3 +20,25 @@ python_venv_path: venv
 
 # stock_portfolio_csv: <path to file>
 # stable_value_accounts_csv: <path to file>
+
+# --- Net worth: home value and mortgage -------------------------------------
+# Update these whenever you have a new estimate (e.g. Zillow/Redfin) or a new
+# mortgage statement. Each run records them so you can see the trend.
+# Add one entry per property.
+real_estate:
+  - name: Primary home
+    value: 500000             # estimated market value
+    mortgage_balance: 300000  # remaining principal on the mortgage
+    owner: Joint
+
+# --- Change over time ------------------------------------------------------
+# Every run saves a dated snapshot of units held and the net-worth breakdown
+# here (re-running on the same day replaces that day's snapshot).
+record_history: true
+history_dir: history
+
+# --- Interactive report ----------------------------------------------------
+# A self-contained HTML file with filters, hover tooltips and sortable tables,
+# attached to the email (email clients can't run interactive content inline).
+interactive_report: true
+report_output_dir: output

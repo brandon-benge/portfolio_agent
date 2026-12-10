@@ -9,12 +9,9 @@ import yfinance as yf
 import pandas as pd
 from datetime import datetime, timedelta
 import warnings
-import yaml
-from logging_utils import log
+from logging_utils import log, get_config
 
-with open("params.yaml") as f:
-    config = yaml.safe_load(f)
-
+config = get_config() or {}
 
 
 if str(config.get("logging_level", "INFO")).upper() == "ERROR":

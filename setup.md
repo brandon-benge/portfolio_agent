@@ -30,7 +30,7 @@ pip install -r requirements.txt
 cp params.example.yaml params.yaml
 mkdir -p csv
 cp csv/stock-portfolio.example.csv csv/stock-portfolio.csv
-cp csv/non_stock_accounts.example.csv csv/stable-value-accounts.csv
+cp csv/stable-value-accounts.example.csv csv/stable-value-accounts.csv
 ```
 - Edit `params.yaml` and the CSV files in the `csv/` directory with your own email, retirement year, and portfolio info.
 
@@ -60,6 +60,26 @@ You can also pass a custom config file to the workflow:
 ```
 
 If no config file is provided, `params.yaml` in the project root is used by default.
+
+## 4.3. Net Worth (Home and Mortgage)
+
+Add your home's estimated value and remaining mortgage balance to `params.yaml`:
+
+```yaml
+real_estate:
+  - name: Primary home
+    value: 500000
+    mortgage_balance: 300000
+    owner: Joint
+```
+
+Net worth = investments + cash/fixed income + home value − mortgage. Update the two numbers whenever you have a new estimate or statement. They appear at the top of the email and in the interactive report. The retirement projection still covers investments and cash only, not the home.
+
+## 4.4. History and the Interactive Report
+
+- Each run saves a dated snapshot to `history/` (git-ignored): `holdings_history.csv` (units, price and value per holding) and `net_worth_history.csv`. Re-running on the same day replaces that day's snapshot. These files are your record of change over time, so back them up and don't delete them. Update the units in `stock-portfolio.csv` when you buy, sell or vest shares. The next report will show what changed.
+- The email includes an attachment, `portfolio_report_YYYY-MM-DD.html`. Open it in a web browser (desktop works best; on a phone, save it to Files and open it in Safari) to filter by owner, platform, type or symbol, hover over charts, sort tables, and compare any two past reports. A copy is also saved in `output/`.
+- Settings: `record_history`, `history_dir`, `interactive_report`, `report_output_dir` (see `params.example.yaml`).
 
 ## 5. Run the Project
 

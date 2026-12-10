@@ -10,6 +10,10 @@ from chart_generator import generate_growth_chart, generate_type_chart, generate
 from report_builder import build_email_summary
 from email_utils import send_email
 from logging_utils import log
+from net_worth import load_real_estate, build_net_worth
+from history import record_snapshot, previous_snapshot, unit_changes, load_history
+from interactive_report import build_report_data, render_interactive_report
+from datetime import date
 import pandas as pd
 import yaml
 import sys
@@ -110,6 +114,15 @@ def main() -> None:
     holdings = df.set_index(["symbol", "platform", "type", "owner"])["units"].to_dict()
     price_data = fetch_price_history(tickers)
     log("Fetched price history", "INFO")
+    missing = [t for t in tickers if t not in price_data or price_data[t].dropna().empty]
+    for t in missing:
+        log(f"No price data for {t}; it is left out of all totals.", "WARNING")
+    holdings_df = df[~df["symbol"].isin(missing)].copy()
+    holdings_df["price"] = holdings_df["symbol"].map(lambda s: float(price_data[s].dropna().iloc[-1]))
+    holdings_df["value"] = holdings_df["price"] * holdings_df["units"]
+    holdings_df["change_1y_pct"] = holdings_df["symbol"].map(
+        lambda s: float(100 * (price_data[s].dropna().iloc[-1] / price_data[s].dropna().iloc[0] - 1))
+    )
     chart_path = generate_growth_chart(price_data)
     log("Generated growth chart", "INFO")
     from chart_generator import generate_symbol_pie_chart
@@ -164,6 +177,43 @@ def main() -> None:
     total_projected_value = projected_value + non_stock_projected
     log(f"Total current value: {total_current_value}", "INFO")
     log(f"Total projected value: {total_projected_value}", "INFO")
+
+    # Net worth: investments + cash/fixed income + home value - mortgage
+    properties = load_real_estate(config)
+    net_worth = build_net_worth(current_value, non_stock_current, properties)
+    log(f"Net worth: {net_worth['net_worth']:,.2f}", "INFO")
+
+    # History: compare with the last recorded run, then record today's snapshot
+    today_str = date.today().isoformat()
+    history_dir = config.get("history_dir", "history")
+    prev_date, prev_holdings, prev_net_worth = previous_snapshot(history_dir, today_str)
+    changes_df = unit_changes(holdings_df, prev_holdings) if prev_date else None
+    if config.get("record_history", True):
+        record_snapshot(history_dir, holdings_df, net_worth, today_str)
+    holdings_history, net_worth_history = load_history(history_dir)
+
+    # Interactive report (attached to the email; opened in a browser)
+    interactive_path = None
+    if config.get("interactive_report", True):
+        output_dir = config.get("report_output_dir", "output")
+        interactive_path = os.path.join(output_dir, f"portfolio_report_{today_str}.html")
+        report_data = build_report_data(
+            report_date=today_str,
+            retirement_year=config.get("retirement_year"),
+            holdings_df=holdings_df,
+            price_data=price_data,
+            stable_df=non_stock_df,
+            properties=properties,
+            net_worth=net_worth,
+            previous_date=prev_date,
+            previous_holdings=prev_holdings,
+            previous_net_worth=prev_net_worth,
+            holdings_history=holdings_history,
+            net_worth_history=net_worth_history,
+        )
+        render_interactive_report(report_data, interactive_path)
+        log(f"Interactive report written: file://{os.path.abspath(interactive_path)}", "INFO")
+
     summary_html = build_email_summary(
         total_current_value,
         total_projected_value,
@@ -172,7 +222,14 @@ def main() -> None:
         percent_increase,
         projected_value_1yr,
         non_stock_df=non_stock_df,
-        config=config
+        config=config,
+        holdings_df=holdings_df,
+        net_worth=net_worth,
+        properties=properties,
+        previous_date=prev_date,
+        previous_net_worth=prev_net_worth,
+        changes_df=changes_df,
+        interactive_filename=os.path.basename(interactive_path) if interactive_path else None,
     )
     recipients = config["email"]
     if isinstance(recipients, str):
@@ -195,7 +252,8 @@ def main() -> None:
         create_download=config.get("create_download", False),
         attachments=inline_attachments,
         config=config,
-        html_summary=summary_html
+        html_summary=summary_html,
+        file_attachments=[interactive_path] if interactive_path else None,
     )
     log("Workflow complete", "DEBUG")
 

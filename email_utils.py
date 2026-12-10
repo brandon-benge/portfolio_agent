@@ -5,15 +5,14 @@ Handles email sending and HTML report generation for Portfolio Agent. Supports G
 """
 
 from logging_utils import log
-import yaml
-with open("params.yaml") as f:
-    config_file = yaml.safe_load(f)
 import smtplib
 import os
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.mime.application import MIMEApplication
 from email.mime.image import MIMEImage
+from email.mime.base import MIMEBase
+from email import encoders
 import ssl
 
 from typing import Optional, Dict, Any, Union
@@ -25,7 +24,8 @@ def send_email(
     create_download: bool = False,
     attachments: Optional[Dict[str, str]] = None,
     config: Optional[dict] = None,
-    html_summary: Optional[str] = None
+    html_summary: Optional[str] = None,
+    file_attachments: Optional[list[str]] = None,
 ) -> None:
     """
     Send the portfolio report via email or generate a downloadable HTML file.
@@ -36,6 +36,7 @@ def send_email(
     - attachments: dict of image CIDs to file paths
     - config: configuration dict
     - html_summary: HTML content for the report
+    - file_attachments: paths of files to attach as downloads (e.g. the interactive report)
     """
 
     from datetime import datetime
@@ -89,6 +90,21 @@ def send_email(
             log(f"Could not attach fallback chart image {chart_path}: {e}", "WARNING", config)
 
     msg.attach(related_part)
+
+    for path in file_attachments or []:
+        try:
+            with open(path, 'rb') as f:
+                if path.endswith('.html'):
+                    part = MIMEBase('text', 'html', charset='utf-8')
+                    part.set_payload(f.read())
+                    encoders.encode_base64(part)
+                else:
+                    part = MIMEApplication(f.read())
+            part.add_header('Content-Disposition', 'attachment', filename=os.path.basename(path))
+            msg.attach(part)
+            log(f"Attached file {path}", "DEBUG", config)
+        except Exception as e:
+            log(f"Could not attach file {path}: {e}", "WARNING", config)
 
     if create_download:
         import base64

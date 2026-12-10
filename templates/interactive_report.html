@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Net worth report — __REPORT_DATE__</title>
+<style>
+  .viz-root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface-1: #ffffff; --text-primary: #191919; --text-secondary: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10); --hover: rgba(11,11,11,0.04);
+    --up: #006c10; --down: #c02c2d;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  }
+  @media (prefers-color-scheme: dark) {
+    .viz-root {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface-1: #191919; --text-primary: #efefef; --text-secondary: #9c9c9c;
+      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10); --hover: rgba(255,255,255,0.05);
+      --up: #53c556; --down: #eb6263;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body.viz-root { background: var(--page); color: var(--text-primary); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
+  header h1 { font-size: 1.5rem; margin: 0 0 2px; }
+  .sub { color: var(--text-secondary); font-size: .9rem; }
+  nav.toc { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 8px; }
+  nav.toc a { color: var(--text-primary); text-decoration: none; border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px; font-size: .9rem; background: var(--surface-1); }
+  nav.toc a:hover { background: var(--hover); }
+  section { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-top: 16px; }
+  section h2 { font-size: 1.15rem; margin: 0 0 4px; }
+  section h3 { font-size: 1rem; margin: 20px 0 4px; }
+  .hero { font-size: 2.4rem; font-weight: 700; margin: 8px 0 0; }
+  .delta-up { color: var(--up); } .delta-down { color: var(--down); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
+  .tile { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .tile .label { color: var(--text-secondary); font-size: .85rem; }
+  .tile .value { font-size: 1.35rem; font-weight: 650; }
+  .tile .note { color: var(--text-secondary); font-size: .8rem; }
+  .bars { margin-top: 8px; }
+  .bar-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; margin: 8px 0; }
+  .bar-row .name { color: var(--text-secondary); font-size: .85rem; }
+  .bar-track { display: flex; gap: 2px; height: 28px; }
+  .seg { height: 100%; border-radius: 0; cursor: default; outline: none; }
+  .seg:first-child { border-top-left-radius: 4px; border-bottom-left-radius: 4px; }
+  .seg:last-child { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }
+  .seg:hover, .seg:focus-visible { filter: brightness(1.12); box-shadow: 0 0 0 2px var(--text-primary); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: .85rem; color: var(--text-secondary); margin: 8px 0; }
+  .legend .key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 6px; }
+  .legend .key.line { height: 2px; width: 16px; border-radius: 1px; vertical-align: 3px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin: 12px 0; }
+  .filters label { display: flex; flex-direction: column; font-size: .8rem; color: var(--text-secondary); gap: 2px; }
+  select, button { font: inherit; font-size: .9rem; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--axis); border-radius: 8px; padding: 5px 8px; }
+  .seg-btns { display: inline-flex; border: 1px solid var(--axis); border-radius: 8px; overflow: hidden; }
+  .seg-btns button { border: 0; border-radius: 0; padding: 5px 10px; cursor: pointer; }
+  .seg-btns button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); }
+  button.link { border: 0; background: none; color: var(--s1); padding: 0; cursor: pointer; text-decoration: underline; }
+  .summary-line { font-size: .95rem; margin: 4px 0 8px; }
+  .chart { position: relative; width: 100%; }
+  .chart svg { display: block; width: 100%; overflow: visible; }
+  .chart .tick { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .chart .end-label { fill: var(--text-secondary); font-size: 11px; }
+  .chart .grid { stroke: var(--grid); stroke-width: 1; }
+  .chart .baseline { stroke: var(--axis); stroke-width: 1; }
+  .chart .crosshair { stroke: var(--text-secondary); stroke-width: 1; }
+  .chart .overlay { fill: transparent; outline: none; }
+  .chart .overlay:focus-visible { stroke: var(--text-secondary); stroke-dasharray: 2 3; }
+  .tooltip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(0,0,0,.14); border-radius: 8px; padding: 8px 10px; font-size: .82rem; min-width: 150px; z-index: 5; display: none; }
+  .tooltip .t-date { color: var(--text-secondary); margin-bottom: 4px; }
+  .tooltip .t-row { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .tooltip .t-key { width: 12px; height: 2px; border-radius: 1px; flex: none; }
+  .tooltip .t-val { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tooltip .t-name { color: var(--text-secondary); }
+  .caveat { color: var(--text-secondary); font-size: .8rem; margin-top: 6px; }
+  .empty { color: var(--text-secondary); border: 1px dashed var(--axis); border-radius: 10px; padding: 16px; margin-top: 8px; }
+  .table-wrap { overflow-x: auto; margin-top: 10px; }
+  table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--grid); text-align: left; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  th { color: var(--text-secondary); font-weight: 600; }
+  th button { border: 0; background: none; padding: 0; color: inherit; font-weight: inherit; cursor: pointer; }
+  tbody tr.clickable { cursor: pointer; }
+  tbody tr.clickable:hover { background: var(--hover); }
+  tfoot td { font-weight: 650; border-top: 1px solid var(--axis); border-bottom: 0; }
+  footer { color: var(--text-secondary); font-size: .8rem; margin-top: 24px; }
+  @media print { nav.toc, .filters { display: none; } section { break-inside: avoid; } }
+</style>
+</head>
+<body class="viz-root">
+<main>
+  <header>
+    <h1>Net worth report</h1>
+    <div class="sub" id="generated"></div>
+  </header>
+  <nav class="toc" aria-label="Sections">
+    <a href="#networth">Net worth</a>
+    <a href="#investments">Investments</a>
+    <a href="#overtime">Change over time</a>
+    <a href="#cash">Cash &amp; fixed income</a>
+    <a href="#home">Home</a>
+  </nav>
+
+  <section id="networth" aria-labelledby="h-nw">
+    <h2 id="h-nw">Net worth</h2>
+    <div class="sub">Everything you own minus everything you owe</div>
+    <div class="hero" id="nw-hero"></div>
+    <div class="sub" id="nw-delta"></div>
+    <div class="tiles" id="nw-tiles"></div>
+    <h3>What it's made of</h3>
+    <div class="legend" id="nw-legend"></div>
+    <div class="bars" id="nw-bars"></div>
+    <div class="chart" id="nw-bars-chart"></div>
+  </section>
+
+  <section id="investments" aria-labelledby="h-inv">
+    <h2 id="h-inv">Investments</h2>
+    <div class="sub">Filter and group to see who owns what, where, and how it has moved. Click a row in the table to focus on that symbol.</div>
+    <div class="filters" role="group" aria-label="Investment filters">
+      <label>Range
+        <span class="seg-btns" id="range-btns">
+          <button type="button" data-days="30">1M</button><button type="button" data-days="91">3M</button><button type="button" data-days="182">6M</button><button type="button" data-days="366" aria-pressed="true">1Y</button>
+        </span>
+      </label>
+      <label>Owner <select id="f-owner"></select></label>
+      <label>Platform <select id="f-platform"></select></label>
+      <label>Type <select id="f-type"></select></label>
+      <label>Symbol <select id="f-symbol"></select></label>
+      <label>Split lines by <select id="f-group">
+        <option value="">Nothing (total)</option><option value="owner">Owner</option><option value="platform">Platform</option><option value="type">Type</option><option value="symbol">Symbol</option>
+      </select></label>
+      <button type="button" class="link" id="f-reset">Reset</button>
+    </div>
+    <div class="summary-line" id="inv-summary"></div>
+    <div class="legend" id="inv-legend"></div>
+    <div class="chart" id="inv-chart"></div>
+    <div class="caveat">Values use today's units at each day's closing price, which shows how the holdings you have now performed. It is not your actual past balance. Those figures are under "Change over time".</div>
+    <div class="table-wrap"><table id="inv-table"></table></div>
+  </section>
+
+  <section id="overtime" aria-labelledby="h-ot">
+    <h2 id="h-ot">Change over time</h2>
+    <div class="sub">Recorded each time the report runs: what you actually held and were worth on that date.</div>
+    <div id="ot-body"></div>
+  </section>
+
+  <section id="cash" aria-labelledby="h-cash">
+    <h2 id="h-cash">Cash &amp; fixed income</h2>
+    <div class="sub">Entered by hand in the stable-value accounts file. Update it before each run.</div>
+    <div class="table-wrap"><table id="cash-table"></table></div>
+  </section>
+
+  <section id="home" aria-labelledby="h-home">
+    <h2 id="h-home">Home</h2>
+    <div class="sub">Estimated value and remaining mortgage, entered in the settings file.</div>
+    <div class="table-wrap"><table id="home-table"></table></div>
+  </section>
+
+  <footer id="footer"></footer>
+</main>
+
+<script type="application/json" id="report-data">__REPORT_DATA__</script>
+<script>
+(function () {
+  "use strict";
+  var D = JSON.parse(document.getElementById("report-data").textContent);
+  var SLOTS = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6", "--s7", "--s8"];
+  var usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+  var usd2 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var usdC = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
+  var num = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
+  var pct = function (v) { return (v >= 0 ? "+" : "") + v.toFixed(1) + "%"; };
+  var signed = function (v, f) { return (v > 0 ? "+" : v < 0 ? "−" : "") + f.format(Math.abs(v)); };
+  var dayMs = 86400000;
+  var parseDate = function (s) { var p = s.split("-"); return Date.UTC(+p[0], +p[1] - 1, +p[2]); };
+  var fmtDate = function (ms, opts) { return new Date(ms).toLocaleDateString("en-US", Object.assign({ timeZone: "UTC" }, opts || { month: "short", day: "numeric", year: "numeric" })); };
+  var SVGNS = "http://www.w3.org/2000/svg";
+
+  function el(tag, attrs, text) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) { if (k === "class") e.className = attrs[k]; else if (k === "style") e.style.cssText = attrs[k]; else e.setAttribute(k, attrs[k]); }
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function svg(tag, attrs) {
+    var e = document.createElementNS(SVGNS, tag);
+    if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+  function colorVar(i) { return "var(" + SLOTS[i % SLOTS.length] + ")"; }
+  function deltaSpan(v, f) {
+    var s = el("span", { class: v > 0 ? "delta-up" : v < 0 ? "delta-down" : "" }, (v > 0 ? "▲ " : v < 0 ? "▼ " : "") + signed(v, f));
+    return s;
+  }
+
+  // ---------- Legend ----------
+  function renderLegend(container, items, kind) {
+    container.textContent = "";
+    if (items.length < 2) return;
+    items.forEach(function (it) {
+      var span = el("span");
+      span.appendChild(el("span", { class: "key" + (kind === "line" ? " line" : ""), style: "background:" + it.color }));
+      span.appendChild(document.createTextNode(it.name + (it.extra ? " · " + it.extra : "")));
+      container.appendChild(span);
+    });
+  }
+
+  // ---------- Line chart with crosshair tooltip ----------
+  function niceTicks(min, max, count) {
+    if (min === max) { min -= 1; max += 1; }
+    var span = max - min, step = Math.pow(10, Math.floor(Math.log10(span / count)));
+    var err = span / count / step;
+    if (err >= 7.5) step *= 10; else if (err >= 3.5) step *= 5; else if (err >= 1.5) step *= 2;
+    var lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step, ticks = [];
+    for (var v = lo; v <= hi + step / 2; v += step) ticks.push(v);
+    return ticks;
+  }
+
+  function lineChart(container, series, opts) {
+    opts = opts || {};
+    container.textContent = "";
+    var W = Math.max(container.clientWidth, 280), H = opts.height || 280;
+    var direct = series.length >= 2 && series.length <= 4 && W >= 560;
+    var m = { l: 64, r: direct ? 110 : 16, t: 12, b: 28 };
+    var iw = W - m.l - m.r, ih = H - m.t - m.b;
+    var xs = [];
+    series.forEach(function (s) { s.pts.forEach(function (p) { xs.push(p[0]); }); });
+    xs = Array.from(new Set(xs)).sort(function (a, b) { return a - b; });
+    if (!xs.length) { container.appendChild(el("div", { class: "empty" }, "Nothing to show for this selection.")); return; }
+    var ys = [];
+    series.forEach(function (s) { s.pts.forEach(function (p) { ys.push(p[1]); }); });
+    var yMin = Math.min.apply(null, ys), yMax = Math.max.apply(null, ys);
+    if (opts.zero) yMin = Math.min(0, yMin);
+    var pad = (yMax - yMin) * 0.06 || Math.abs(yMax) * 0.05 || 1;
+    var lowPad = opts.zero ? yMin : yMin - pad;
+    if (yMin >= 0 && lowPad < 0) lowPad = 0;
+    var ticks = niceTicks(lowPad, yMax + pad, 5);
+    var y0 = ticks[0], y1 = ticks[ticks.length - 1];
+    var x0 = xs[0], x1 = xs[xs.length - 1] === x0 ? x0 + dayMs : xs[xs.length - 1];
+    var X = function (t) { return m.l + (t - x0) / (x1 - x0) * iw; };
+    var Y = function (v) { return m.t + ih - (v - y0) / (y1 - y0) * ih; };
+    var yFmt = opts.yFormat || function (v) { return usdC.format(v); };
+    var vFmt = opts.valueFormat || function (v) { return usd0.format(v); };
+
+    var root = svg("svg", { viewBox: "0 0 " + W + " " + H, height: H, role: "img", "aria-label": opts.label || "Line chart" });
+    ticks.forEach(function (t, i) {
+      root.appendChild(svg("line", { class: i === 0 ? "baseline" : "grid", x1: m.l, x2: m.l + iw, y1: Y(t), y2: Y(t) }));
+      var lab = svg("text", { class: "tick", x: m.l - 8, y: Y(t) + 4, "text-anchor": "end" });
+      lab.textContent = yFmt(t);
+      root.appendChild(lab);
+    });
+    var spanDays = (x1 - x0) / dayMs, nX = Math.min(6, Math.max(2, Math.floor(iw / 110)));
+    for (var i = 0; i < nX; i++) {
+      var t = x0 + (x1 - x0) * i / (nX - 1);
+      var lab = svg("text", { class: "tick", x: X(t), y: H - 8, "text-anchor": i === 0 ? "start" : i === nX - 1 ? "end" : "middle" });
+      lab.textContent = spanDays > 200 ? fmtDate(t, { month: "short" }) + " ’" + fmtDate(t, { year: "2-digit" }) : fmtDate(t, { month: "short", day: "numeric" });
+      root.appendChild(lab);
+    }
+    series.forEach(function (s) {
+      if (!s.pts.length) return;
+      var d = "";
+      s.pts.forEach(function (p, j) {
+        if (j === 0) d += "M" + X(p[0]) + "," + Y(p[1]);
+        else if (opts.step) d += "H" + X(p[0]) + "V" + Y(p[1]);
+        else d += "L" + X(p[0]) + "," + Y(p[1]);
+      });
+      root.appendChild(svg("path", { d: d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      if (s.pts.length === 1) root.appendChild(svg("circle", { cx: X(s.pts[0][0]), cy: Y(s.pts[0][1]), r: 4, fill: s.color }));
+    });
+    if (direct) {
+      var labels = series.filter(function (s) { return s.pts.length; }).map(function (s) {
+        var last = s.pts[s.pts.length - 1];
+        return { name: s.name, y: Y(last[1]) };
+      }).sort(function (a, b) { return a.y - b.y; });
+      for (var k = 1; k < labels.length; k++) if (labels[k].y - labels[k - 1].y < 14) labels[k].y = labels[k - 1].y + 14;
+      labels.forEach(function (lb) {
+        var tx = svg("text", { class: "end-label", x: m.l + iw + 8, y: lb.y + 4 });
+        tx.textContent = lb.name.length > 16 ? lb.name.slice(0, 15) + "…" : lb.name;
+        root.appendChild(tx);
+      });
+    }
+    var cross = svg("line", { class: "crosshair", y1: m.t, y2: m.t + ih, visibility: "hidden" });
+    root.appendChild(cross);
+    var dots = series.map(function (s) { var c = svg("circle", { r: 4, fill: s.color, stroke: "var(--surface-1)", "stroke-width": 2, visibility: "hidden" }); root.appendChild(c); return c; });
+    var overlay = svg("rect", { class: "overlay", x: m.l, y: m.t, width: iw, height: ih, tabindex: 0 });
+    root.appendChild(overlay);
+    container.appendChild(root);
+    var tip = el("div", { class: "tooltip", role: "status" });
+    container.appendChild(tip);
+
+    function valueAt(s, t) {
+      var lo = 0, hi = s.pts.length - 1, ans = -1;
+      while (lo <= hi) { var mid = (lo + hi) >> 1; if (s.pts[mid][0] <= t) { ans = mid; lo = mid + 1; } else hi = mid - 1; }
+      return ans < 0 ? null : s.pts[ans][1];
+    }
+    var cur = -1;
+    function show(idx) {
+      cur = Math.max(0, Math.min(xs.length - 1, idx));
+      var t = xs[cur], cx = X(t);
+      cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("visibility", "visible");
+      tip.textContent = "";
+      tip.appendChild(el("div", { class: "t-date" }, fmtDate(t)));
+      var rows = series.map(function (s, i) { return { s: s, v: valueAt(s, t), dot: dots[i] }; });
+      rows.forEach(function (r) {
+        if (r.v == null) { r.dot.setAttribute("visibility", "hidden"); return; }
+        r.dot.setAttribute("cx", cx); r.dot.setAttribute("cy", Y(r.v)); r.dot.setAttribute("visibility", "visible");
+      });
+      rows.filter(function (r) { return r.v != null; }).sort(function (a, b) { return b.v - a.v; }).forEach(function (r) {
+        var row = el("div", { class: "t-row" });
+        row.appendChild(el("span", { class: "t-key", style: "background:" + r.s.color }));
+        row.appendChild(el("span", { class: "t-val" }, vFmt(r.v)));
+        if (series.length > 1 || r.s.name) row.appendChild(el("span", { class: "t-name" }, r.s.name));
+        tip.appendChild(row);
+      });
+      tip.style.display = "block";
+      var tw = tip.offsetWidth, left = cx + 14;
+      if (left + tw > W) left = cx - tw - 14;
+      tip.style.left = Math.max(0, left) + "px";
+      tip.style.top = m.t + "px";
+    }
+    function hide() { cross.setAttribute("visibility", "hidden"); dots.forEach(function (d) { d.setAttribute("visibility", "hidden"); }); tip.style.display = "none"; }
+    function nearest(clientX) {
+      var r = root.getBoundingClientRect(), px = (clientX - r.left) * (W / r.width);
+      var t = x0 + (px - m.l) / iw * (x1 - x0), lo = 0, hi = xs.length - 1;
+      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (xs[mid] < t) lo = mid; else hi = mid; }
+      return Math.abs(xs[lo] - t) <= Math.abs(xs[hi] - t) ? lo : hi;
+    }
+    overlay.addEventListener("pointermove", function (e) { show(nearest(e.clientX)); });
+    overlay.addEventListener("pointerleave", hide);
+    overlay.addEventListener("focus", function () { show(cur < 0 ? xs.length - 1 : cur); });
+    overlay.addEventListener("blur", hide);
+    overlay.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft") { show(cur - 1); e.preventDefault(); }
+      if (e.key === "ArrowRight") { show(cur + 1); e.preventDefault(); }
+    });
+  }
+
+  // ---------- Generic table ----------
+  function renderTable(table, cols, rows, opts) {
+    opts = opts || {};
+    table.textContent = "";
+    var state = table._sort || { key: opts.sortKey, dir: opts.sortDir || -1 };
+    table._sort = state;
+    var thead = el("thead"), tr = el("tr");
+    cols.forEach(function (c) {
+      var th = el("th", { class: c.num ? "num" : "", scope: "col" });
+      if (c.sortable === false) th.textContent = c.label;
+      else {
+        var b = el("button", { type: "button" }, c.label + (state.key === c.key ? (state.dir > 0 ? " ▲" : " ▼") : ""));
+        th.setAttribute("aria-sort", state.key === c.key ? (state.dir > 0 ? "ascending" : "descending") : "none");
+        b.addEventListener("click", function () {
+          if (state.key === c.key) state.dir = -state.dir; else { state.key = c.key; state.dir = c.num ? -1 : 1; }
+          renderTable(table, cols, rows, opts);
+        });
+        th.appendChild(b);
+      }
+      tr.appendChild(th);
+    });
+    thead.appendChild(tr); table.appendChild(thead);
+    var sorted = rows.slice();
+    if (state.key) {
+      var col = cols.filter(function (c) { return c.key === state.key; })[0];
+      var get = col && col.sortValue ? col.sortValue : function (r) { return r[state.key]; };
+      sorted.sort(function (a, b) {
+        var va = get(a), vb = get(b);
+        if (va == null) return 1; if (vb == null) return -1;
+        return (typeof va === "number" ? va - vb : String(va).localeCompare(String(vb))) * state.dir;
+      });
+    }
+    var tbody = el("tbody");
+    sorted.forEach(function (r) {
+      var row = el("tr");
+      if (opts.onRowClick) { row.className = "clickable"; row.tabIndex = 0; row.addEventListener("click", function () { opts.onRowClick(r); }); row.addEventListener("keydown", function (e) { if (e.key === "Enter") opts.onRowClick(r); }); }
+      cols.forEach(function (c) {
+        var td = el("td", { class: c.num ? "num" : "" });
+        var v = c.render ? c.render(r) : r[c.key];
+        if (v instanceof Node) td.appendChild(v); else td.textContent = v == null ? "" : v;
+        row.appendChild(td);
+      });
+      tbody.appendChild(row);
+    });
+    table.appendChild(tbody);
+    if (opts.footer) {
+      var tf = el("tfoot"), fr = el("tr");
+      cols.forEach(function (c) { var td = el("td", { class: c.num ? "num" : "" }); var v = opts.footer[c.key]; if (v instanceof Node) td.appendChild(v); else td.textContent = v == null ? "" : v; fr.appendChild(td); });
+      tf.appendChild(fr); table.appendChild(tf);
+    }
+  }
+
+  // ---------- Header ----------
+  document.getElementById("generated").textContent = "As of " + fmtDate(parseDate(D.generated)) + (D.retirement_year ? " · Retirement target " + D.retirement_year : "");
+
+  // ---------- Net worth ----------
+  var NW = D.net_worth;
+  document.getElementById("nw-hero").textContent = usd0.format(NW.net_worth);
+  var deltaEl = document.getElementById("nw-delta");
+  if (D.previous && D.previous.net_worth) {
+    var dv = NW.net_worth - D.previous.net_worth.net_worth;
+    deltaEl.appendChild(deltaSpan(dv, usd0));
+    deltaEl.appendChild(document.createTextNode(" since the last report on " + fmtDate(parseDate(D.previous.date))));
+  } else {
+    deltaEl.textContent = "First recorded report. Changes will appear after the next run.";
+  }
+  var tiles = document.getElementById("nw-tiles");
+  function tile(label, value, note, prevValue) {
+    var t = el("div", { class: "tile" });
+    t.appendChild(el("div", { class: "label" }, label));
+    t.appendChild(el("div", { class: "value" }, usd0.format(value)));
+    var n = el("div", { class: "note" });
+    if (prevValue != null) { n.appendChild(deltaSpan(value - prevValue, usd0)); n.appendChild(document.createTextNode(" since last")); if (note) n.appendChild(document.createTextNode(" · " + note)); }
+    else if (note) n.textContent = note;
+    t.appendChild(n);
+    tiles.appendChild(t);
+  }
+  var P = D.previous && D.previous.net_worth;
+  tile("Investments", NW.investments, "stocks & funds, all accounts", P ? P.investments : null);
+  tile("Cash & fixed income", NW.stable_value, "savings, CDs, etc.", P ? P.stable_value : null);
+  tile("Home equity", NW.home_equity, NW.home_value ? usdC.format(NW.home_value) + " value − " + usdC.format(NW.mortgage_balance) + " mortgage" : "no home entered", P ? P.home_equity : null);
+
+  (function compositionBars() {
+    var assets = [
+      { name: "Investments", v: NW.investments, color: colorVar(0) },
+      { name: "Cash & fixed income", v: NW.stable_value, color: colorVar(2) },
+      { name: "Home value", v: NW.home_value, color: colorVar(1) }
+    ].filter(function (a) { return a.v > 0; });
+    var liabilities = [{ name: "Mortgage", v: NW.mortgage_balance, color: colorVar(6) }].filter(function (a) { return a.v > 0; });
+    var maxTotal = Math.max(NW.total_assets, NW.total_liabilities) || 1;
+    var legendItems = assets.concat(liabilities).map(function (a) { return { name: a.name, color: a.color, extra: usdC.format(a.v) }; });
+    var leg = document.getElementById("nw-legend");
+    leg.textContent = "";
+    legendItems.forEach(function (it) { var s = el("span"); s.appendChild(el("span", { class: "key", style: "background:" + it.color })); s.appendChild(document.createTextNode(it.name + " · " + it.extra)); leg.appendChild(s); });
+    var bars = document.getElementById("nw-bars"), tip = el("div", { class: "tooltip", role: "status" });
+    bars.style.position = "relative";
+    function row(name, segs, total) {
+      var r = el("div", { class: "bar-row" });
+      r.appendChild(el("div", { class: "name" }, name));
+      var outer = el("div");
+      var track = el("div", { class: "bar-track", style: "width:" + Math.max(1, total / maxTotal * 100) + "%" });
+      segs.forEach(function (s) {
+        var seg = el("div", { class: "seg", tabindex: 0, style: "background:" + s.color + ";flex:" + s.v + " 1 0", "aria-label": s.name + " " + usd0.format(s.v) });
+        function on() {
+          tip.textContent = "";
+          var rr = el("div", { class: "t-row" });
+          rr.appendChild(el("span", { class: "t-val" }, usd0.format(s.v)));
+          rr.appendChild(el("span", { class: "t-name" }, s.name + " · " + (s.v / total * 100).toFixed(0) + "% of " + name.toLowerCase()));
+          tip.appendChild(rr);
+          tip.style.display = "block";
+          var br = bars.getBoundingClientRect(), sr = seg.getBoundingClientRect();
+          tip.style.left = Math.min(sr.left - br.left + 8, br.width - tip.offsetWidth) + "px";
+          tip.style.top = (sr.bottom - br.top + 6) + "px";
+        }
+        seg.addEventListener("pointerenter", on); seg.addEventListener("focus", on);
+        seg.addEventListener("pointerleave", function () { tip.style.display = "none"; }); seg.addEventListener("blur", function () { tip.style.display = "none"; });
+        track.appendChild(seg);
+      });
+      outer.appendChild(track);
+      r.appendChild(outer);
+      var tot = el("div", { class: "sub", style: "grid-column:2;margin-top:-4px" }, usd0.format(total));
+      bars.appendChild(r); bars.appendChild(tot);
+    }
+    row("Assets", assets, NW.total_assets);
+    if (liabilities.length) row("Owed", liabilities, NW.total_liabilities);
+    bars.appendChild(tip);
+  })();
+
+  // ---------- Investments explorer ----------
+  var H = D.holdings;
+  var dateSet = new Set();
+  Object.keys(D.prices).forEach(function (s) { D.prices[s].d.forEach(function (d) { dateSet.add(d); }); });
+  var dates = Array.from(dateSet).sort();
+  var dateMs = dates.map(parseDate);
+  var aligned = {};
+  Object.keys(D.prices).forEach(function (s) {
+    var p = D.prices[s], map = {}, out = [], last = null;
+    p.d.forEach(function (d, i) { map[d] = p.c[i]; });
+    dates.forEach(function (d) { if (map[d] != null) last = map[d]; out.push(last); });
+    aligned[s] = out;
+  });
+  var F = { owner: "", platform: "", type: "", symbol: "", group: "", days: 366 };
+  var dims = ["owner", "platform", "type", "symbol"];
+  function fillSelect(id, key) {
+    var s = document.getElementById(id);
+    s.textContent = "";
+    s.appendChild(el("option", { value: "" }, "All"));
+    Array.from(new Set(H.map(function (h) { return h[key]; }))).sort().forEach(function (v) { s.appendChild(el("option", { value: v }, v)); });
+    s.addEventListener("change", function () { F[key] = s.value; renderInvestments(); });
+  }
+  dims.forEach(function (k) { fillSelect("f-" + k, k); });
+  document.getElementById("f-group").addEventListener("change", function (e) { F.group = e.target.value; renderInvestments(); });
+  document.querySelectorAll("#range-btns button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll("#range-btns button").forEach(function (o) { o.setAttribute("aria-pressed", "false"); });
+      b.setAttribute("aria-pressed", "true"); F.days = +b.dataset.days; renderInvestments();
+    });
+  });
+  document.getElementById("f-reset").addEventListener("click", function () {
+    dims.forEach(function (k) { F[k] = ""; document.getElementById("f-" + k).value = ""; });
+    F.group = ""; document.getElementById("f-group").value = ""; renderInvestments();
+  });
+  // Stable colors per entity within each grouping: rank by total value once, never re-rank on filter.
+  var groupColors = {};
+  ["owner", "platform", "type", "symbol"].forEach(function (g) {
+    var tot = {};
+    H.forEach(function (h) { tot[h[g]] = (tot[h[g]] || 0) + h.value; });
+    var keys = Object.keys(tot).sort(function (a, b) { return tot[b] - tot[a]; });
+    groupColors[g] = {};
+    keys.forEach(function (k, i) { groupColors[g][k] = i < 7 ? colorVar(i) : "var(--text-secondary)"; });
+    groupColors[g]._top = keys.slice(0, 7);
+  });
+
+  function renderInvestments() {
+    var rows = H.filter(function (h) { return dims.every(function (k) { return !F[k] || h[k] === F[k]; }); });
+    var cutoff = dateMs.length ? dateMs[dateMs.length - 1] - F.days * dayMs : 0;
+    var startIdx = 0; while (startIdx < dateMs.length && dateMs[startIdx] < cutoff) startIdx++;
+    var groups = {};
+    rows.forEach(function (h) {
+      var g = F.group ? h[F.group] : "Total";
+      if (F.group && groupColors[F.group]._top.indexOf(g) < 0) g = "Other";
+      (groups[g] = groups[g] || []).push(h);
+    });
+    var series = Object.keys(groups).map(function (g) {
+      var pts = [];
+      for (var i = startIdx; i < dates.length; i++) {
+        var v = 0, any = false;
+        groups[g].forEach(function (h) { var a = aligned[h.symbol]; if (a && a[i] != null) { v += a[i] * h.units; any = true; } });
+        if (any) pts.push([dateMs[i], v]);
+      }
+      var color = !F.group ? colorVar(0) : g === "Other" ? "var(--text-secondary)" : groupColors[F.group][g];
+      return { name: g === "Total" ? "Filtered total" : g, color: color, pts: pts, last: pts.length ? pts[pts.length - 1][1] : 0 };
+    }).sort(function (a, b) { return b.last - a.last; });
+    if (!F.group) series[0] && (series[0].name = "");
+    renderLegend(document.getElementById("inv-legend"), series.map(function (s) { return { name: s.name, color: s.color }; }), "line");
+    lineChart(document.getElementById("inv-chart"), series, { label: "Investment value over time", height: 300 });
+
+    var total = rows.reduce(function (a, h) { return a + h.value; }, 0);
+    var first = 0, last = 0;
+    if (startIdx < dates.length) {
+      rows.forEach(function (h) {
+        var a = aligned[h.symbol]; if (!a) return;
+        var j = startIdx; while (j < a.length && a[j] == null) j++;
+        if (j < a.length) { first += a[j] * h.units; last += a[a.length - 1] * h.units; }
+      });
+    }
+    var sumEl = document.getElementById("inv-summary");
+    sumEl.textContent = "";
+    sumEl.appendChild(el("strong", null, usd0.format(total)));
+    sumEl.appendChild(document.createTextNode(" across " + rows.length + " holding" + (rows.length === 1 ? "" : "s") + (total && NW.investments ? " (" + (total / NW.investments * 100).toFixed(0) + "% of investments)" : "") + " · "));
+    if (first > 0) { sumEl.appendChild(deltaSpan(last - first, usd0)); sumEl.appendChild(document.createTextNode(" (" + pct((last - first) / first * 100) + ") over this range")); }
+
+    var cols = [
+      { key: "symbol", label: "Symbol" }, { key: "owner", label: "Owner" }, { key: "platform", label: "Platform" }, { key: "type", label: "Type" },
+      { key: "units", label: "Units", num: true, render: function (r) { return num.format(r.units); } },
+      { key: "units_change", label: "Units since last", num: true, sortValue: function (r) { return r.units_prev == null ? null : r.units - r.units_prev; }, render: function (r) {
+          if (r.units_prev == null) return D.previous ? "new" : "—";
+          var d = r.units - r.units_prev; return Math.abs(d) < 1e-9 ? "—" : deltaSpan(d, num);
+        } },
+      { key: "price", label: "Price", num: true, render: function (r) { return usd2.format(r.price); } },
+      { key: "value", label: "Value", num: true, render: function (r) { return usd0.format(r.value); } },
+      { key: "share", label: "% of view", num: true, sortValue: function (r) { return r.value; }, render: function (r) { return total ? (r.value / total * 100).toFixed(1) + "%" : ""; } },
+      { key: "change_1y_pct", label: "Price 1Y", num: true, render: function (r) { return r.change_1y_pct == null ? "" : pct(r.change_1y_pct); } }
+    ];
+    renderTable(document.getElementById("inv-table"), cols, rows, {
+      sortKey: "value",
+      onRowClick: function (r) { F.symbol = r.symbol; document.getElementById("f-symbol").value = r.symbol; renderInvestments(); document.getElementById("investments").scrollIntoView({ behavior: "smooth" }); },
+      footer: { symbol: "Total", value: usd0.format(total), share: total ? "100%" : "" }
+    });
+  }
+  renderInvestments();
+
+  // ---------- Change over time ----------
+  (function overTime() {
+    var body = document.getElementById("ot-body");
+    var NH = D.history.net_worth, HH = D.history.holdings;
+    if (NH.length < 2) {
+      body.appendChild(el("div", { class: "empty" }, NH.length === 1
+        ? "History started on " + fmtDate(parseDate(NH[0].date)) + ". After the next run you'll see net worth and units change over time here."
+        : "No history recorded yet."));
+      return;
+    }
+    body.appendChild(el("h3", null, "Net worth and its parts"));
+    var leg = el("div", { class: "legend" }); body.appendChild(leg);
+    var c1 = el("div", { class: "chart" }); body.appendChild(c1);
+    var defs = [
+      { key: "net_worth", name: "Net worth", color: colorVar(0) },
+      { key: "investments", name: "Investments", color: colorVar(1) },
+      { key: "home_equity", name: "Home equity", color: colorVar(2) },
+      { key: "stable_value", name: "Cash & fixed income", color: colorVar(3) }
+    ];
+    var nwSeries = defs.map(function (d) { return { name: d.name, color: d.color, pts: NH.map(function (r) { return [parseDate(r.date), +r[d.key]]; }) }; });
+    renderLegend(leg, nwSeries.map(function (s) { return { name: s.name, color: s.color }; }), "line");
+
+    body.appendChild(el("h3", null, "Units held over time"));
+    var keyOf = function (r) { return [r.symbol, r.owner, r.platform, r.type].join(" · "); };
+    var keys = Array.from(new Set(HH.map(keyOf))).sort();
+    var hf = el("div", { class: "filters" }), hl = el("label", null, "Holding "), hs = el("select");
+    keys.forEach(function (k) { hs.appendChild(el("option", { value: k }, k)); });
+    hl.appendChild(hs); hf.appendChild(hl); body.appendChild(hf);
+    var c2 = el("div", { class: "chart" }); body.appendChild(c2);
+    var snapDates = NH.map(function (r) { return r.date; });
+    function renderUnits() {
+      var k = hs.value, byDate = {};
+      HH.forEach(function (r) { if (keyOf(r) === k) byDate[r.date] = (byDate[r.date] || 0) + (+r.units); });
+      var pts = snapDates.map(function (d) { return [parseDate(d), byDate[d] || 0]; });
+      lineChart(c2, [{ name: "", color: colorVar(0), pts: pts }], { step: true, zero: true, height: 220, label: "Units held over time", yFormat: function (v) { return num.format(v); }, valueFormat: function (v) { return num.format(v) + " units"; } });
+    }
+    hs.addEventListener("change", renderUnits);
+
+    body.appendChild(el("h3", null, "Compare two reports"));
+    var cf = el("div", { class: "filters" });
+    var fromL = el("label", null, "From "), fromS = el("select"), toL = el("label", null, "To "), toS = el("select");
+    snapDates.forEach(function (d) { fromS.appendChild(el("option", { value: d }, fmtDate(parseDate(d)))); toS.appendChild(el("option", { value: d }, fmtDate(parseDate(d)))); });
+    fromS.value = snapDates[Math.max(0, snapDates.length - 2)]; toS.value = snapDates[snapDates.length - 1];
+    fromL.appendChild(fromS); toL.appendChild(toS); cf.appendChild(fromL); cf.appendChild(toL); body.appendChild(cf);
+    var cmpSummary = el("div", { class: "summary-line" }); body.appendChild(cmpSummary);
+    var cmpWrap = el("div", { class: "table-wrap" }), cmpTable = el("table"); cmpWrap.appendChild(cmpTable); body.appendChild(cmpWrap);
+    function renderCompare() {
+      var a = fromS.value, b = toS.value;
+      var na = NH.filter(function (r) { return r.date === a; })[0], nb = NH.filter(function (r) { return r.date === b; })[0];
+      cmpSummary.textContent = "Net worth ";
+      cmpSummary.appendChild(deltaSpan(nb.net_worth - na.net_worth, usd0));
+      cmpSummary.appendChild(document.createTextNode(" · investments "));
+      cmpSummary.appendChild(deltaSpan(nb.investments - na.investments, usd0));
+      cmpSummary.appendChild(document.createTextNode(" · home equity "));
+      cmpSummary.appendChild(deltaSpan(nb.home_equity - na.home_equity, usd0));
+      var m = {};
+      HH.forEach(function (r) {
+        if (r.date !== a && r.date !== b) return;
+        var k = keyOf(r);
+        m[k] = m[k] || { holding: k, ua: 0, ub: 0, va: 0, vb: 0 };
+        if (r.date === a) { m[k].ua += +r.units; m[k].va += +r.value; }
+        if (r.date === b) { m[k].ub += +r.units; m[k].vb += +r.value; }
+      });
+      var rows = Object.keys(m).map(function (k) { var r = m[k]; r.du = r.ub - r.ua; r.dv = r.vb - r.va; return r; });
+      renderTable(cmpTable, [
+        { key: "holding", label: "Holding" },
+        { key: "ua", label: "Units then", num: true, render: function (r) { return num.format(r.ua); } },
+        { key: "ub", label: "Units now", num: true, render: function (r) { return num.format(r.ub); } },
+        { key: "du", label: "Units change", num: true, render: function (r) { return Math.abs(r.du) < 1e-9 ? "—" : deltaSpan(r.du, num); } },
+        { key: "vb", label: "Value now", num: true, render: function (r) { return usd0.format(r.vb); } },
+        { key: "dv", label: "Value change", num: true, render: function (r) { return deltaSpan(r.dv, usd0); } }
+      ], rows, { sortKey: "dv" });
+    }
+    fromS.addEventListener("change", renderCompare); toS.addEventListener("change", renderCompare);
+    renderCompare();
+
+    function draw() {
+      lineChart(c1, nwSeries, { label: "Net worth over time", height: 300 });
+      renderUnits();
+    }
+    draw();
+    body._redraw = draw;
+  })();
+
+  // ---------- Cash & home tables ----------
+  (function () {
+    var cash = D.stable;
+    var t = document.getElementById("cash-table");
+    if (!cash.length) { t.replaceWith(el("div", { class: "empty" }, "No cash or fixed-income accounts entered.")); }
+    else {
+      var tot = cash.reduce(function (a, r) { return a + r.value; }, 0);
+      renderTable(t, [
+        { key: "platform", label: "Account" }, { key: "type", label: "Type" }, { key: "owner", label: "Owner" },
+        { key: "rate", label: "Growth / yr", num: true, render: function (r) { return pct((r.rate - 1) * 100); } },
+        { key: "value", label: "Value", num: true, render: function (r) { return usd0.format(r.value); } },
+        { key: "projected", label: "At retirement", num: true, render: function (r) { return r.projected == null ? "" : usd0.format(r.projected); } }
+      ], cash, { sortKey: "value", footer: { platform: "Total", value: usd0.format(tot) } });
+    }
+    var homes = D.properties, ht = document.getElementById("home-table");
+    if (!homes.length) { ht.replaceWith(el("div", { class: "empty" }, "No home entered. Add a real_estate entry to params.yaml.")); }
+    else {
+      renderTable(ht, [
+        { key: "name", label: "Property" }, { key: "owner", label: "Owner" },
+        { key: "value", label: "Est. value", num: true, render: function (r) { return usd0.format(r.value); } },
+        { key: "mortgage_balance", label: "Mortgage", num: true, render: function (r) { return usd0.format(r.mortgage_balance); } },
+        { key: "equity", label: "Equity", num: true, render: function (r) { return usd0.format(r.equity); } },
+        { key: "ltv", label: "Loan-to-value", num: true, sortValue: function (r) { return r.value ? r.mortgage_balance / r.value : null; }, render: function (r) { return r.value ? (r.mortgage_balance / r.value * 100).toFixed(0) + "%" : ""; } }
+      ], homes, { sortKey: "value" });
+    }
+  })();
+
+  document.getElementById("footer").textContent = "Generated by Portfolio Agent on " + fmtDate(parseDate(D.generated)) + ". Prices from Yahoo Finance closing data. Cash, home value and mortgage are as entered.";
+
+  var rt;
+  window.addEventListener("resize", function () {
+    clearTimeout(rt);
+    rt = setTimeout(function () { renderInvestments(); var ot = document.getElementById("ot-body"); if (ot._redraw) ot._redraw(); }, 150);
+  });
+})();
+</script>
+</body>
+</html>
