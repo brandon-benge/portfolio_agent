@@ -52,7 +52,7 @@ COLUMNS = {
         ("units", "Units", ["shares", "quantity"]),
         ("type", "Type", ["account type"]),
         ("owner", "Owner", []),
-        ("url", "Link", ["website", "url", "login"]),
+        ("url", "Link", ["login link", "login", "website", "url", "sign-in link", "sign in link", "login url"]),
     ],
     CASH: [
         ("platform", "Account", ["provider", "platform", "institution", "bank"]),
@@ -60,7 +60,7 @@ COLUMNS = {
         ("owner", "Owner", []),
         ("current_value", "Current Value", ["value", "balance"]),
         ("annual_rate", "Annual Growth %", ["annual growth", "rate", "interest rate", "apy", "rate %"]),
-        ("url", "Link", ["website", "url", "login"]),
+        ("url", "Link", ["login link", "login", "website", "url", "sign-in link", "sign in link", "login url"]),
     ],
     HOME: [
         ("name", "Property", ["name", "home"]),
@@ -79,7 +79,7 @@ COLUMNS = {
         ("owner", "Owner", []),
         ("balance", "Balance", ["amount owed", "owed", "current balance"]),
         ("apr", "APR %", ["apr", "interest rate", "rate"]),
-        ("url", "Link", ["website", "url", "login"]),
+        ("url", "Link", ["login link", "login", "website", "url", "sign-in link", "sign in link", "login url"]),
     ],
 }
 REQUIRED = {

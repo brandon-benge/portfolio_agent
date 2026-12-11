@@ -228,7 +228,7 @@ The email's **Key ratios** card marks each ratio ✓ Healthy or ⚠ Watch using 
 
 ### Links to your providers
 
-- **Option A:** the *Link* column on the **Stocks** and **Cash & Fixed Income** tabs. (A **Providers** tab from an older Sheet is still read, but you can delete it once the Link columns are filled in.)
+- **Option A:** the *Link* column on the **Stocks** and **Cash & Fixed Income** tabs (it can also be headed *Login Link*). Each row's link is used for that account (provider + type + owner), so every account in "Your accounts" is clickable. (A **Providers** tab from an older Sheet is still read, but you can delete it once the Link columns are filled in.)
 - **Option B:** in `params.yaml`:
   ```yaml
   platform_links:

@@ -78,7 +78,7 @@ def html_link(text: Any, url: Optional[str], color: str = "#2f7fd8") -> str:
 # "Vanguard ETF" for each owner, "Bank of America Savings Account").
 # ---------------------------------------------------------------------------
 
-LINK_COLUMNS = ("url", "link", "website", "login")
+LINK_COLUMNS = ("url", "link", "login link", "login", "website", "login url")
 AccountKey = Tuple[str, str, str]
 
 
