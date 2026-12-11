@@ -347,10 +347,14 @@ __STATIC_VIEW__
       root.appendChild(lab);
     });
     var spanDays = (x1 - x0) / dayMs, nX = Math.min(6, Math.max(2, Math.floor(iw / 110)));
+    var lastLab = null;
     for (var i = 0; i < nX; i++) {
       var t = x0 + (x1 - x0) * i / (nX - 1);
+      var txt = spanDays > 200 ? fmtDate(t, { month: "short" }) + " ’" + fmtDate(t, { year: "2-digit" }) : fmtDate(t, { month: "short", day: "numeric" });
+      if (txt === lastLab) continue; // short ranges: don't repeat the same date
+      lastLab = txt;
       var lab = svg("text", { class: "tick", x: X(t), y: H - 8, "text-anchor": i === 0 ? "start" : i === nX - 1 ? "end" : "middle" });
-      lab.textContent = spanDays > 200 ? fmtDate(t, { month: "short" }) + " ’" + fmtDate(t, { year: "2-digit" }) : fmtDate(t, { month: "short", day: "numeric" });
+      lab.textContent = txt;
       root.appendChild(lab);
     }
     series.forEach(function (s) {
@@ -738,6 +742,24 @@ __STATIC_VIEW__
         : "No history recorded yet."));
       return;
     }
+    // Time range for both charts in this section.
+    var RANGE = 0; // days; 0 = all reports
+    var rf = el("div", { class: "filters" }), rl = el("label", null, "Show "), rb = el("span", { class: "seg-btns" });
+    [[91, "3M"], [182, "6M"], [366, "1Y"], [731, "2Y"], [0, "All"]].forEach(function (o) {
+      var b = el("button", { type: "button", "aria-pressed": o[0] === RANGE ? "true" : "false" }, o[1]);
+      b.addEventListener("click", function () {
+        RANGE = o[0];
+        rb.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        draw();
+      });
+      rb.appendChild(b);
+    });
+    rl.appendChild(rb); rf.appendChild(rl); body.appendChild(rf);
+    function inRange(pts) {
+      if (!RANGE || !pts.length) return pts;
+      var cut = pts[pts.length - 1][0] - RANGE * dayMs;
+      return pts.filter(function (p) { return p[0] >= cut; });
+    }
     body.appendChild(el("h3", null, "Net worth and its parts"));
     var leg = el("div", { class: "legend" }); body.appendChild(leg);
     var c1 = el("div", { class: "chart" }); body.appendChild(c1);
@@ -766,33 +788,66 @@ __STATIC_VIEW__
     function renderUnits() {
       var k = hs.value, byDate = {};
       HH.forEach(function (r) { if (keyOf(r) === k) byDate[r.date] = (byDate[r.date] || 0) + (+r.units); });
-      var pts = unitSnapDates.map(function (d) { return [parseDate(d), byDate[d] || 0]; });
+      var pts = inRange(unitSnapDates.map(function (d) { return [parseDate(d), byDate[d] || 0]; }));
+      if (unitSnapDates.length < 2) {
+        c2.textContent = "";
+        var first = unitSnapDates[0];
+        c2.appendChild(el("div", { class: "empty" }, first
+          ? num.format(byDate[first] || 0) + " units on " + fmtDate(parseDate(first)) + ". Units per holding are recorded from " + fmtDate(parseDate(first)) +
+            " on (older reports only kept totals), so this chart starts after the next report."
+          : "Units per holding haven't been recorded yet. This chart starts after the next report."));
+        return;
+      }
+      if (pts.length < 2) { c2.textContent = ""; c2.appendChild(el("div", { class: "empty" }, "Only one report in this range. Pick a longer range above.")); return; }
       lineChart(c2, [{ name: "", color: colorVar(0), pts: pts }], { step: true, zero: true, height: 220, label: "Units held over time", yFormat: function (v) { return num.format(v); }, valueFormat: function (v) { return num.format(v) + " units"; } });
     }
     hs.addEventListener("change", renderUnits);
 
     body.appendChild(el("h3", null, "Compare two reports"));
+    body.appendChild(el("div", { class: "sub" }, "Pick any two report dates to see what changed between them: the totals, and each holding's units when both reports recorded them."));
     var cf = el("div", { class: "filters" });
     var fromL = el("label", null, "From "), fromS = el("select"), toL = el("label", null, "To "), toS = el("select");
     snapDates.forEach(function (d) { fromS.appendChild(el("option", { value: d }, fmtDate(parseDate(d)))); toS.appendChild(el("option", { value: d }, fmtDate(parseDate(d)))); });
     fromS.value = snapDates[Math.max(0, snapDates.length - 2)]; toS.value = snapDates[snapDates.length - 1];
     fromL.appendChild(fromS); toL.appendChild(toS); cf.appendChild(fromL); cf.appendChild(toL); body.appendChild(cf);
     var cmpSummary = el("div", { class: "summary-line" }); body.appendChild(cmpSummary);
+    var totWrap = el("div", { class: "table-wrap" }), totTable = el("table"); totWrap.appendChild(totTable); body.appendChild(totWrap);
     var cmpWrap = el("div", { class: "table-wrap" }), cmpTable = el("table"); cmpWrap.appendChild(cmpTable); body.appendChild(cmpWrap);
     var cmpNote = el("div", { class: "caveat" }); body.appendChild(cmpNote);
     function renderCompare() {
       var a = fromS.value, b = toS.value;
       var na = NH.filter(function (r) { return r.date === a; })[0], nb = NH.filter(function (r) { return r.date === b; })[0];
-      cmpSummary.textContent = "Net worth ";
-      cmpSummary.appendChild(deltaSpan(nb.net_worth - na.net_worth, usd0));
-      cmpSummary.appendChild(document.createTextNode(" · investments "));
-      cmpSummary.appendChild(deltaSpan(nb.investments - na.investments, usd0));
-      cmpSummary.appendChild(document.createTextNode(" · home equity "));
-      cmpSummary.appendChild(deltaSpan(nb.home_equity - na.home_equity, usd0));
-      if (CARRY && ((+nb.credit_card_debt || 0) || (+na.credit_card_debt || 0))) {
-        cmpSummary.appendChild(document.createTextNode(" · card balances "));
-        cmpSummary.appendChild(deltaSpan((+nb.credit_card_debt || 0) - (+na.credit_card_debt || 0), usd0, CARRY ? true : "neutral"));
+      cmpSummary.textContent = "";
+      if (a === b) { cmpSummary.textContent = "Pick two different dates to compare."; }
+      else {
+        cmpSummary.appendChild(document.createTextNode("Net worth "));
+        cmpSummary.appendChild(deltaSpan(nb.net_worth - na.net_worth, usd0));
+        if (na.net_worth) cmpSummary.appendChild(document.createTextNode(" (" + pct((nb.net_worth - na.net_worth) / Math.abs(na.net_worth) * 100) + ")"));
+        cmpSummary.appendChild(document.createTextNode(" from " + fmtDate(parseDate(a)) + " to " + fmtDate(parseDate(b)) + "."));
       }
+      // Backfilled reports (totals only) didn't record card balances.
+      var cardsKnown = function (d, r) { return unitDates[d] || (+r.credit_card_debt || 0) > 0; };
+      var totRows = [
+        { item: "Net worth", k: "net_worth", sign: 1 },
+        { item: "Investments", k: "investments", sign: 1 },
+        { item: "Cash & fixed income", k: "stable_value", sign: 1 },
+        { item: "Home equity", k: "home_equity", sign: 1 },
+        { item: "Credit card balances", k: "credit_card_debt", sign: -1 }
+      ].map(function (t) {
+        var va = +na[t.k] || 0, vb = +nb[t.k] || 0, unknownA = false, unknownB = false;
+        if (t.k === "credit_card_debt") { unknownA = !cardsKnown(a, na); unknownB = !cardsKnown(b, nb); }
+        return { item: t.item, k: t.k, va: va, vb: vb, unknownA: unknownA, unknownB: unknownB, d: vb - va };
+      });
+      renderTable(totTable, [
+        { key: "item", label: "", sortable: false },
+        { key: "va", label: fmtDate(parseDate(a)), num: true, sortable: false, render: function (r) { return r.unknownA ? "not recorded" : usd0.format(r.va); } },
+        { key: "vb", label: fmtDate(parseDate(b)), num: true, sortable: false, render: function (r) { return r.unknownB ? "not recorded" : usd0.format(r.vb); } },
+        { key: "d", label: "Change", num: true, sortable: false, render: function (r) {
+            if (r.unknownA || r.unknownB) return "—";
+            if (Math.abs(r.d) < 0.5) return "no change";
+            return deltaSpan(r.d, usd0, r.k === "credit_card_debt" ? (CARRY ? true : "neutral") : undefined);
+          } }
+      ], totRows, {});
       cmpWrap.style.display = "";
       cmpNote.textContent = "";
       var missingUnits = [a, b].filter(function (d) { return !unitDates[d]; });
@@ -824,7 +879,9 @@ __STATIC_VIEW__
     renderCompare();
 
     function draw() {
-      lineChart(c1, nwSeries, { label: "Net worth over time", height: 300 });
+      var shown = nwSeries.map(function (s) { return { name: s.name, color: s.color, pts: inRange(s.pts) }; });
+      if (shown[0].pts.length < 2) { c1.textContent = ""; c1.appendChild(el("div", { class: "empty" }, "Only one report in this range. Pick a longer range above.")); }
+      else lineChart(c1, shown, { label: "Net worth over time", height: 300 });
       renderUnits();
     }
     draw();
