@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Net worth report — __REPORT_DATE__</title>
+<script>document.documentElement.className = "js";</script>
 <style>
   .viz-root {
     color-scheme: light;
@@ -96,6 +97,31 @@
   .acct .a-note { color: var(--text-secondary); font-size: .8rem; }
   footer { color: var(--text-secondary); font-size: .8rem; margin-top: 24px; }
   @media print { nav.toc, .filters { display: none; } section { break-inside: avoid; } }
+  /* Simple view (no JavaScript) vs interactive view */
+  .js .static-only { display: none; }
+  .no-js .js-only { display: none; }
+  .notice { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-1); color: var(--text-secondary); font-size: .85rem; }
+  .cell-sub { color: var(--text-secondary); font-size: .78rem; font-weight: 400; white-space: normal; }
+  .static-only td { white-space: normal; }
+  .static-only td.num { white-space: nowrap; }
+  .chart .overlay { touch-action: pan-y; }
+  /* Phones */
+  @media (max-width: 600px) {
+    body.viz-root { font-size: 14px; }
+    main { padding: 12px 10px 48px; }
+    section { padding: 14px 12px; border-radius: 10px; margin-top: 12px; }
+    .hero { font-size: 2rem; }
+    .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .tile { padding: 10px; }
+    .tile .value { font-size: 1.1rem; }
+    .bar-row { grid-template-columns: 52px 1fr; gap: 6px; }
+    .accounts { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .filters { gap: 8px 10px; }
+    .filters label { flex: 1 1 40%; }
+    .filters label select { width: 100%; }
+    th, td { padding: 6px 7px; }
+    nav.toc a { padding: 3px 10px; font-size: .82rem; }
+  }
 </style>
 </head>
 <body class="viz-root">
@@ -104,7 +130,10 @@
     <h1>Net worth report</h1>
     <div class="sub" id="generated"></div>
   </header>
-  <nav class="toc" aria-label="Sections">
+  <div class="static-only">
+__STATIC_VIEW__
+  </div>
+  <nav class="toc js-only" aria-label="Sections">
     <a href="#networth">Net worth</a>
     <a href="#accounts">Your accounts</a>
     <a href="#investments">Investments</a>
@@ -114,7 +143,7 @@
     <a href="#credit">Credit cards</a>
   </nav>
 
-  <section id="networth" aria-labelledby="h-nw">
+  <section class="js-only" id="networth" aria-labelledby="h-nw">
     <h2 id="h-nw">Net worth</h2>
     <div class="sub">Everything you own minus everything you owe</div>
     <div class="hero" id="nw-hero"></div>
@@ -126,16 +155,16 @@
     <div class="chart" id="nw-bars-chart"></div>
   </section>
 
-  <section id="accounts" aria-labelledby="h-acct">
+  <section class="js-only" id="accounts" aria-labelledby="h-acct">
     <h2 id="h-acct">Your accounts</h2>
     <div class="sub">Where the money is. Click a provider to open its website in a new tab and check the live balance.</div>
     <div class="accounts" id="accounts-list"></div>
     <div class="caveat" id="accounts-missing"></div>
   </section>
 
-  <section id="investments" aria-labelledby="h-inv">
+  <section class="js-only" id="investments" aria-labelledby="h-inv">
     <h2 id="h-inv">Investments</h2>
-    <div class="sub">Filter and group to see who owns what, where, and how it has moved. Click a row in the table to focus on that symbol.</div>
+    <div class="sub">Filter and group to see who owns what, where, and how it has moved. Click or tap a row in the table to focus on that symbol. On a phone, swipe the table sideways for more columns.</div>
     <div class="filters" role="group" aria-label="Investment filters">
       <label>Range
         <span class="seg-btns" id="range-btns">
@@ -158,25 +187,25 @@
     <div class="table-wrap"><table id="inv-table"></table></div>
   </section>
 
-  <section id="overtime" aria-labelledby="h-ot">
+  <section class="js-only" id="overtime" aria-labelledby="h-ot">
     <h2 id="h-ot">Change over time</h2>
     <div class="sub">Recorded each time the report runs: what you actually held and were worth on that date.</div>
     <div id="ot-body"></div>
   </section>
 
-  <section id="cash" aria-labelledby="h-cash">
+  <section class="js-only" id="cash" aria-labelledby="h-cash">
     <h2 id="h-cash">Cash &amp; fixed income</h2>
-    <div class="sub">Entered by hand in the stable-value accounts file. Update it before each run.</div>
+    <div class="sub">Entered by hand in the Sheet (or CSV file). Update it before each run.</div>
     <div class="table-wrap"><table id="cash-table"></table></div>
   </section>
 
-  <section id="home" aria-labelledby="h-home">
+  <section class="js-only" id="home" aria-labelledby="h-home">
     <h2 id="h-home">Home</h2>
-    <div class="sub">Estimated value and remaining mortgage, entered in the settings file.</div>
+    <div class="sub">Estimated value and remaining mortgage, entered in the Sheet (or params.yaml).</div>
     <div class="table-wrap"><table id="home-table"></table></div>
   </section>
 
-  <section id="credit" aria-labelledby="h-credit">
+  <section class="js-only" id="credit" aria-labelledby="h-credit">
     <h2 id="h-credit">Credit cards</h2>
     <div class="sub">Balances owed, entered in the Credit Cards tab. They count against net worth.</div>
     <div class="table-wrap"><table id="credit-table"></table></div>
@@ -368,9 +397,13 @@
       return Math.abs(xs[lo] - t) <= Math.abs(xs[hi] - t) ? lo : hi;
     }
     overlay.addEventListener("pointermove", function (e) { show(nearest(e.clientX)); });
-    overlay.addEventListener("pointerleave", hide);
-    overlay.addEventListener("focus", function () { show(cur < 0 ? xs.length - 1 : cur); });
-    overlay.addEventListener("blur", hide);
+    // Touch: a tap shows the values and they stay until you tap somewhere else.
+    var touched = false;
+    overlay.addEventListener("pointerdown", function (e) { touched = e.pointerType === "touch"; show(nearest(e.clientX)); });
+    overlay.addEventListener("pointerleave", function (e) { if (e.pointerType !== "touch") hide(); });
+    overlay.addEventListener("focus", function () { if (!touched) show(cur < 0 ? xs.length - 1 : cur); });
+    overlay.addEventListener("blur", function () { if (!touched) hide(); });
+    container._hideTip = function () { touched = false; hide(); };
     overlay.addEventListener("keydown", function (e) {
       if (e.key === "ArrowLeft") { show(cur - 1); e.preventDefault(); }
       if (e.key === "ArrowRight") { show(cur + 1); e.preventDefault(); }
@@ -538,7 +571,7 @@
       list.appendChild(card);
       if (!url && !c.note) missing.push(c.name);
     });
-    if (missing.length) document.getElementById("accounts-missing").textContent = "No link set for " + missing.join(", ") + ". Add them under platform_links in params.yaml.";
+    if (missing.length) document.getElementById("accounts-missing").textContent = "No link set for " + missing.join(", ") + ". Add a Link for them in the Sheet (or platform_links in params.yaml).";
   })();
 
   // ---------- Investments explorer ----------
@@ -626,14 +659,15 @@
     if (first > 0) { sumEl.appendChild(deltaSpan(last - first, usd0)); sumEl.appendChild(document.createTextNode(" (" + pct((last - first) / first * 100) + ") over this range")); }
 
     var cols = [
-      { key: "symbol", label: "Symbol" }, { key: "owner", label: "Owner" }, { key: "platform", label: "Platform", render: function (r) { return linkTo(r.platform, platformUrl(r.platform)); } }, { key: "type", label: "Type" },
+      { key: "symbol", label: "Symbol" },
+      { key: "value", label: "Value", num: true, render: function (r) { return usd0.format(r.value); } },
       { key: "units", label: "Units", num: true, render: function (r) { return num.format(r.units); } },
       { key: "units_change", label: "Units since last", num: true, sortValue: function (r) { return r.units_prev == null ? null : r.units - r.units_prev; }, render: function (r) {
-          if (r.units_prev == null) return D.previous ? "new" : "—";
+          if (r.units_prev == null) return D.previous && D.previous.has_units ? "new" : "—";
           var d = r.units - r.units_prev; return Math.abs(d) < 1e-9 ? "—" : deltaSpan(d, num);
         } },
+      { key: "owner", label: "Owner" }, { key: "platform", label: "Platform", render: function (r) { return linkTo(r.platform, platformUrl(r.platform)); } }, { key: "type", label: "Type" },
       { key: "price", label: "Price", num: true, render: function (r) { return usd2.format(r.price); } },
-      { key: "value", label: "Value", num: true, render: function (r) { return usd0.format(r.value); } },
       { key: "share", label: "% of view", num: true, sortValue: function (r) { return r.value; }, render: function (r) { return total ? (r.value / total * 100).toFixed(1) + "%" : ""; } },
       { key: "change_1y_pct", label: "Price 1Y", num: true, render: function (r) { return r.change_1y_pct == null ? "" : pct(r.change_1y_pct); } }
     ];
@@ -676,10 +710,14 @@
     hl.appendChild(hs); hf.appendChild(hl); body.appendChild(hf);
     var c2 = el("div", { class: "chart" }); body.appendChild(c2);
     var snapDates = NH.map(function (r) { return r.date; });
+    // Dates with per-holding units. Backfilled snapshots only have totals.
+    var unitDates = {};
+    HH.forEach(function (r) { unitDates[r.date] = true; });
+    var unitSnapDates = snapDates.filter(function (d) { return unitDates[d]; });
     function renderUnits() {
       var k = hs.value, byDate = {};
       HH.forEach(function (r) { if (keyOf(r) === k) byDate[r.date] = (byDate[r.date] || 0) + (+r.units); });
-      var pts = snapDates.map(function (d) { return [parseDate(d), byDate[d] || 0]; });
+      var pts = unitSnapDates.map(function (d) { return [parseDate(d), byDate[d] || 0]; });
       lineChart(c2, [{ name: "", color: colorVar(0), pts: pts }], { step: true, zero: true, height: 220, label: "Units held over time", yFormat: function (v) { return num.format(v); }, valueFormat: function (v) { return num.format(v) + " units"; } });
     }
     hs.addEventListener("change", renderUnits);
@@ -692,6 +730,7 @@
     fromL.appendChild(fromS); toL.appendChild(toS); cf.appendChild(fromL); cf.appendChild(toL); body.appendChild(cf);
     var cmpSummary = el("div", { class: "summary-line" }); body.appendChild(cmpSummary);
     var cmpWrap = el("div", { class: "table-wrap" }), cmpTable = el("table"); cmpWrap.appendChild(cmpTable); body.appendChild(cmpWrap);
+    var cmpNote = el("div", { class: "caveat" }); body.appendChild(cmpNote);
     function renderCompare() {
       var a = fromS.value, b = toS.value;
       var na = NH.filter(function (r) { return r.date === a; })[0], nb = NH.filter(function (r) { return r.date === b; })[0];
@@ -704,6 +743,15 @@
       if ((+nb.credit_card_debt || 0) || (+na.credit_card_debt || 0)) {
         cmpSummary.appendChild(document.createTextNode(" · credit card debt "));
         cmpSummary.appendChild(deltaSpan((+nb.credit_card_debt || 0) - (+na.credit_card_debt || 0), usd0, true));
+      }
+      cmpWrap.style.display = "";
+      cmpNote.textContent = "";
+      var missingUnits = [a, b].filter(function (d) { return !unitDates[d]; });
+      if (missingUnits.length) {
+        cmpWrap.style.display = "none";
+        cmpNote.textContent = "Units per holding weren't recorded for " + missingUnits.map(function (d) { return fmtDate(parseDate(d)); }).join(" and ") +
+          " (totals only, from older emailed reports), so only the totals above can be compared.";
+        return;
       }
       var m = {};
       HH.forEach(function (r) {
@@ -742,9 +790,10 @@
     else {
       var tot = cash.reduce(function (a, r) { return a + r.value; }, 0);
       renderTable(t, [
-        { key: "platform", label: "Account", render: function (r) { return linkTo(r.platform, platformUrl(r.platform)); } }, { key: "type", label: "Type" }, { key: "owner", label: "Owner" },
-        { key: "rate", label: "Growth / yr", num: true, render: function (r) { return pct((r.rate - 1) * 100); } },
+        { key: "platform", label: "Account", render: function (r) { return linkTo(r.platform, platformUrl(r.platform)); } },
         { key: "value", label: "Value", num: true, render: function (r) { return usd0.format(r.value); } },
+        { key: "type", label: "Type" }, { key: "owner", label: "Owner" },
+        { key: "rate", label: "Growth / yr", num: true, render: function (r) { return pct((r.rate - 1) * 100); } },
         { key: "projected", label: "At retirement", num: true, render: function (r) { return r.projected == null ? "" : usd0.format(r.projected); } }
       ], cash, { sortKey: "value", footer: { platform: "Total", value: usd0.format(tot) } });
     }
@@ -752,10 +801,11 @@
     if (!homes.length) { ht.replaceWith(el("div", { class: "empty" }, "No home entered. Add it in the Sheet's Home tab (or real_estate in params.yaml).")); }
     else {
       renderTable(ht, [
-        { key: "name", label: "Property", render: function (r) { return linkTo(r.name, r.url); } }, { key: "owner", label: "Owner" },
+        { key: "name", label: "Property", render: function (r) { return linkTo(r.name, r.url); } },
         { key: "value", label: "Est. value", num: true, render: function (r) { return usd0.format(r.value); } },
         { key: "mortgage_balance", label: "Mortgage", num: true, render: function (r) { var f = el("span"); f.appendChild(linkTo(usd0.format(r.mortgage_balance), r.mortgage_url)); return f; } },
         { key: "equity", label: "Equity", num: true, render: function (r) { return usd0.format(r.equity); } },
+        { key: "owner", label: "Owner" },
         { key: "ltv", label: "Loan-to-value", num: true, sortValue: function (r) { return r.value ? r.mortgage_balance / r.value : null; }, render: function (r) { return r.value ? (r.mortgage_balance / r.value * 100).toFixed(0) + "%" : ""; } }
       ], homes, { sortKey: "value" });
     }
@@ -765,10 +815,11 @@
       var ccTot = cc.reduce(function (a, c) { return a + c.balance; }, 0);
       var ccInt = cc.reduce(function (a, c) { return a + (c.monthly_interest || 0); }, 0);
       renderTable(cct, [
-        { key: "name", label: "Card", render: function (r) { return linkTo(r.name, r.url); } }, { key: "owner", label: "Owner" },
+        { key: "name", label: "Card", render: function (r) { return linkTo(r.name, r.url); } },
         { key: "balance", label: "Balance", num: true, render: function (r) { return usd0.format(r.balance); } },
         { key: "apr", label: "APR", num: true, render: function (r) { return r.apr == null ? "" : (r.apr * 100).toFixed(2) + "%"; } },
         { key: "monthly_interest", label: "Est. monthly interest", num: true, render: function (r) { return r.monthly_interest ? usd0.format(r.monthly_interest) : ""; } },
+        { key: "owner", label: "Owner" },
         { key: "share", label: "% of card debt", num: true, sortValue: function (r) { return r.balance; }, render: function (r) { return ccTot ? (r.balance / ccTot * 100).toFixed(0) + "%" : ""; } }
       ], cc, { sortKey: "balance", footer: { name: "Total", balance: usd0.format(ccTot), monthly_interest: ccInt ? usd0.format(ccInt) : "" } });
       if (ccInt) document.getElementById("credit-note").textContent = "Estimated interest is balance × APR ÷ 12, if the balance carries over to next month. Balances paid in full each month don't accrue interest.";
@@ -777,10 +828,21 @@
 
   document.getElementById("footer").textContent = "Generated by Portfolio Agent on " + fmtDate(parseDate(D.generated)) + ". Prices from Yahoo Finance closing data. Cash, home value, mortgage and credit card balances are as entered.";
 
-  var rt;
+  document.addEventListener("pointerdown", function (e) {
+    document.querySelectorAll(".chart").forEach(function (c) { if (c._hideTip && !c.contains(e.target)) c._hideTip(); });
+  });
+
+  // Redraw charts only when the width changes. Phones fire resize events
+  // while scrolling (the address bar shrinks), which would close a tooltip.
+  var rt, lastWidth = document.documentElement.clientWidth;
   window.addEventListener("resize", function () {
     clearTimeout(rt);
-    rt = setTimeout(function () { renderInvestments(); var ot = document.getElementById("ot-body"); if (ot._redraw) ot._redraw(); }, 150);
+    rt = setTimeout(function () {
+      var w = document.documentElement.clientWidth;
+      if (w === lastWidth) return;
+      lastWidth = w;
+      renderInvestments(); var ot = document.getElementById("ot-body"); if (ot._redraw) ot._redraw();
+    }, 150);
   });
 })();
 </script>

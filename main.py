@@ -220,7 +220,8 @@ def main() -> None:
     today_str = date.today().isoformat()
     history_dir = config.get("history_dir", "history")
     prev_date, prev_holdings, prev_net_worth = previous_snapshot(history_dir, today_str)
-    changes_df = unit_changes(holdings_df, prev_holdings) if prev_date else None
+    # Backfilled snapshots have totals but no per-holding units; don't compare against those.
+    changes_df = unit_changes(holdings_df, prev_holdings) if prev_date and not prev_holdings.empty else None
     if config.get("record_history", True):
         record_snapshot(history_dir, holdings_df, net_worth, today_str)
     holdings_history, net_worth_history = load_history(history_dir)
