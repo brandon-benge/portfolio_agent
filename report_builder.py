@@ -276,7 +276,7 @@ def build_accounts_html(accounts: List[Dict], properties: List[Dict], credit_car
     out = _table([("Account", False), ("Value", True)], rows)
     out += f"<div style='{NOTE}'>Tap an account to open its website.</div>"
     if missing:
-        out += f"<div style='{NOTE}'>No link set for: " + ", ".join(_e(m) for m in missing) + ". Add a Link on one of their rows in the Sheet.</div>"
+        out += f"<div style='{NOTE}'>No link set for: " + ", ".join(_e(m) for m in missing) + ". Add a Login Link on one of their rows in the Sheet.</div>"
     return _card(out, "Your accounts")
 
 
