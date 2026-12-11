@@ -23,9 +23,9 @@ The program reads the Sheet with read-only access as a Google service account
 
 Commands:
 
-    python sheet_inputs.py check                     # read the Sheet from params.yaml and print it
-    python sheet_inputs.py template out.xlsx         # starter file to import into Google Sheets
-    python sheet_inputs.py template out.xlsx --from-config params.yaml   # pre-filled from your CSVs
+    python3 sheet_inputs.py check                     # read the Sheet from params.yaml and print it
+    python3 sheet_inputs.py template out.xlsx         # starter file to import into Google Sheets
+    python3 sheet_inputs.py template out.xlsx --from-config params.yaml   # pre-filled from your CSVs
 """
 
 import argparse

@@ -192,4 +192,4 @@ if [ -z "$SHEET_URL" ] && ! grep -qE '^google_sheet:' "$CONFIG"; then
   echo
 fi
 echo "Then check that it works:"
-echo "      python sheet_inputs.py check $CONFIG"
+echo "      python3 sheet_inputs.py check $CONFIG"

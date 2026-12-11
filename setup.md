@@ -19,7 +19,7 @@ source venv/bin/activate
 ## 3. Install Dependencies
 
 ```
-pip install -r requirements.txt
+python3 -m pip install -r requirements.txt
 ```
 
 ## 4. Keep Your Inputs in a Shared Google Sheet (recommended)
@@ -30,9 +30,9 @@ All inputs (stocks, cash & fixed income, home and mortgage, provider links) can 
 
 1. Make a starter file. If you already use the CSV files, pre-fill it from them:
    ```
-   python sheet_inputs.py template portfolio-inputs.xlsx --from-config params.yaml
+   python3 sheet_inputs.py template portfolio-inputs.xlsx --from-config params.yaml
    ```
-   (or `python sheet_inputs.py template portfolio-inputs.xlsx` for example rows only).
+   (or `python3 sheet_inputs.py template portfolio-inputs.xlsx` for example rows only).
 2. Upload it to Google Drive. Right-click it and choose **Open with > Google Sheets**, then **File > Save as Google Sheets**. Delete the uploaded .xlsx afterwards so there's only one copy.
 3. Tabs: **Stocks**, **Cash & Fixed Income**, **Home**, **Providers**, **Credit Cards** (plus a **Read Me**). Keep the tab names and header rows. Extra columns like *Notes* are fine.
 4. Share the Sheet with your family as **Editors**.
@@ -53,7 +53,7 @@ The program signs in as a Google *service account*, a robot account that can onl
    ```
    It opens a browser for you to sign in to Google. Then it creates a project, enables the Sheets API, creates a read-only service account, saves its key to `~/.config/portfolio_agent/service-account.json` (readable only by you), and updates `params.yaml`. It's safe to re-run. Run `./setup_google.sh --help` for options.
 3. Share the Sheet with the email address the script prints (it ends in `iam.gserviceaccount.com`) as **Viewer**.
-4. Check it: `python sheet_inputs.py check params.yaml`
+4. Check it: `python3 sheet_inputs.py check params.yaml`
 
 If this is your first Google Cloud project and the script says it couldn't create one, open https://console.cloud.google.com/ once to accept the terms, then run it again.
 
@@ -75,7 +75,7 @@ If this is your first Google Cloud project and the script says it couldn't creat
    google_sheet: https://docs.google.com/spreadsheets/d/<id>/edit
    google_service_account_file: ~/.config/portfolio_agent/service-account.json
    ```
-8. Check it: `python sheet_inputs.py check params.yaml`
+8. Check it: `python3 sheet_inputs.py check params.yaml`
 
 Treat the key file like a password. Anyone who has it can read the Sheet. To revoke access, delete the key in the Cloud Console or unshare the Sheet.
 
@@ -159,7 +159,7 @@ platform_links:
 
 - Each run saves a dated snapshot to `history/` (git-ignored): `holdings_history.csv` (units, price and value per holding) and `net_worth_history.csv`. Re-running on the same day replaces that day's snapshot. These files are your record of change over time, so back them up and don't delete them. Update the units in `stock-portfolio.csv` when you buy, sell or vest shares. The next report will show what changed.
 - The email includes an attachment, `portfolio_report_YYYY-MM-DD.html`. Open it in a web browser (desktop works best; on a phone, save it to Files and open it in Safari) to filter by owner, platform, type or symbol, hover over charts, sort tables, and compare any two past reports. A copy is also saved in `output/`.
-- To add past figures (for example, totals backfilled from older emailed reports), run `python history.py import past.csv`. It adds rows for dates not already recorded and never overwrites existing ones.
+- To add past figures (for example, totals backfilled from older emailed reports), run `python3 history.py import past.csv`. It adds rows for dates not already recorded and never overwrites existing ones.
 - Settings: `record_history`, `history_dir`, `interactive_report`, `report_output_dir` (see `params.example.yaml`).
 
 ## 5. Run the Project
