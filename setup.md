@@ -243,7 +243,7 @@ The email's **Key ratios** card marks each ratio ✓ Healthy or ⚠ Watch using 
 Both options work the same way here.
 
 - Each run saves a dated snapshot to `history/` (git-ignored): `holdings_history.csv` (units, price and value per holding) and `net_worth_history.csv`. Re-running on the same day replaces that day's snapshot. These files are your record of change over time, so back them up and don't delete them.
-- The email includes an attachment, `portfolio_report_YYYY-MM-DD.html`. Open it in a web browser (desktop works best; on a phone, save it to Files and open it in Safari). You can filter by owner, platform, type or symbol, hover over charts, sort tables, and compare any two past reports. A copy is also saved in `output/`.
+- The email includes an attachment named like `Portfolio report - Dec 11, 2026.html` (a box near the top of the email points to it). Open it in a web browser (desktop works best; on a phone, save it to Files and open it in Safari). You can filter by owner, platform, type or symbol, hover over charts, sort tables, and compare any two past reports. A copy is also saved in `output/` as `portfolio_report_YYYY-MM-DD.html`.
 - To add past figures (for example, totals backfilled from older emailed reports), run `python3 history.py import past.csv`. It adds rows for dates not already recorded and never overwrites existing ones.
 - Settings: `record_history`, `history_dir`, `interactive_report`, `report_output_dir` (see `params.example.yaml`).
 

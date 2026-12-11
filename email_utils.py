@@ -25,7 +25,7 @@ def send_email(
     attachments: Optional[Dict[str, str]] = None,
     config: Optional[dict] = None,
     html_summary: Optional[str] = None,
-    file_attachments: Optional[list[str]] = None,
+    file_attachments: Optional[list] = None,
 ) -> None:
     """
     Send the portfolio report via email or generate a downloadable HTML file.
@@ -36,7 +36,8 @@ def send_email(
     - attachments: dict of image CIDs to file paths
     - config: configuration dict
     - html_summary: HTML content for the report
-    - file_attachments: paths of files to attach as downloads (e.g. the interactive report)
+    - file_attachments: files to attach (e.g. the interactive report): paths, or
+      (path, name shown in the email) pairs
     """
 
     from datetime import datetime
@@ -91,7 +92,9 @@ def send_email(
 
     msg.attach(related_part)
 
-    for path in file_attachments or []:
+    for item in file_attachments or []:
+        # Each item is a path, or (path, name shown to the reader).
+        path, shown_name = item if isinstance(item, (tuple, list)) else (item, os.path.basename(item))
         try:
             with open(path, 'rb') as f:
                 if path.endswith('.html'):
@@ -100,7 +103,7 @@ def send_email(
                     encoders.encode_base64(part)
                 else:
                     part = MIMEApplication(f.read())
-            part.add_header('Content-Disposition', 'attachment', filename=os.path.basename(path))
+            part.add_header('Content-Disposition', 'attachment', filename=shown_name)
             msg.attach(part)
             log(f"Attached file {path}", "DEBUG", config)
         except Exception as e:

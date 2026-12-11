@@ -228,9 +228,13 @@ def main() -> None:
 
     # Interactive report (attached to the email; opened in a browser)
     interactive_path = None
+    # The name readers see on the attachment, e.g. "Portfolio report - Dec 11, 2026.html".
+    attachment_name = None
     if config.get("interactive_report", True):
         output_dir = config.get("report_output_dir", "output")
         interactive_path = os.path.join(output_dir, f"portfolio_report_{today_str}.html")
+        today = date.today()
+        attachment_name = f"Portfolio report - {today.strftime('%b')} {today.day}, {today.year}.html"
         report_data = build_report_data(
             report_date=today_str,
             retirement_year=config.get("retirement_year"),
@@ -269,7 +273,7 @@ def main() -> None:
         previous_date=prev_date,
         previous_net_worth=prev_net_worth,
         changes_df=changes_df,
-        interactive_filename=os.path.basename(interactive_path) if interactive_path else None,
+        interactive_filename=attachment_name,
         links=platform_links,
         accounts=accounts,
         metrics=metrics,
@@ -296,7 +300,7 @@ def main() -> None:
         attachments=inline_attachments,
         config=config,
         html_summary=summary_html,
-        file_attachments=[interactive_path] if interactive_path else None,
+        file_attachments=[(interactive_path, attachment_name)] if interactive_path else None,
     )
     log("Workflow complete", "DEBUG")
 

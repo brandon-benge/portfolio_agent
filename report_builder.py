@@ -190,10 +190,19 @@ def build_sheet_button_html(sheet_url: Optional[str], interactive_filename: Opti
                 "✏️&nbsp; Update the numbers in the Google Sheet</a></td></tr></table>")
         out += (f"<div style='font-size:13px;color:{SUB};text-align:center;margin:0 0 6px'>Units, cash balances, home value, mortgage, "
                 "credit cards and links all come from the Sheet. Update it before the next report.</div>")
-    if interactive_filename:
-        out += (f"<div style='font-size:13px;color:{SUB};text-align:center;margin:0 0 14px'>🔍 <b>Deep dive:</b> open the attached "
-                f"<b>{_e(interactive_filename)}</b> to filter by owner, account or symbol, tap the charts, and compare reports.</div>")
     return out
+
+
+def build_report_box_html(attachment_name: Optional[str]) -> str:
+    """A clear pointer to the attached interactive report."""
+    if not attachment_name:
+        return ""
+    body = (f"<div style='font-size:16px;font-weight:600;color:{TEXT};margin-bottom:6px'>📊&nbsp; Full interactive report is attached</div>"
+            f"<div style='font-size:14px;color:{TEXT};line-height:1.45'>Open <b>{_e(attachment_name)}</b> at the bottom of this email. "
+            "It's a web page made by your portfolio program, so it opens in your browser; no sign-in or app needed.</div>"
+            f"<div style='font-size:13px;color:{SUB};line-height:1.45;margin-top:6px'>Inside: filter by owner, account or symbol, "
+            "hover or tap the charts for exact values, and compare any two reports. Best on a computer; a phone shows a simpler version if the charts can't run.</div>")
+    return (f"<div style='background:#eef5fd;border:1px solid #cfe2fa;border-radius:12px;padding:14px 16px;margin:0 0 14px'>{body}</div>")
 
 
 def build_ratios_html(metrics: Dict[str, Any]) -> str:
@@ -407,6 +416,7 @@ def build_html_summary(
     if net_worth is not None:
         html += build_overview_html(net_worth, previous_date, previous_net_worth, today, carry, credit_cards)
     html += build_sheet_button_html(sheet_url, interactive_filename)
+    html += build_report_box_html(interactive_filename)
     html += build_ratios_html(metrics)
     if net_worth_chart:
         html += _card(_chart("net_worth_chart", "Net worth over time", "Net worth at each report."), "Net worth over time")
@@ -429,6 +439,9 @@ def build_html_summary(
     html += (f"<div style='margin:16px 2px;font-size:12px;color:{SUB}'>Generated {datetime.now().strftime('%Y-%m-%d')}"
              + (f" · Retirement year {_e(retirement_year)}" if retirement_year else "")
              + " · Projection assumes 6% annual growth or your 1-year return · Prices from Yahoo Finance</div>")
+    if interactive_filename:
+        html += (f"<div style='margin:4px 2px 16px;font-size:14px;color:{TEXT}'>⬇&nbsp; The full report, <b>{_e(interactive_filename)}</b>, "
+                 "is attached below. Open it in your browser.</div>")
     return html
 
 
