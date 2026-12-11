@@ -116,3 +116,38 @@ def unit_changes(current: pd.DataFrame, previous: pd.DataFrame) -> pd.DataFrame:
     merged["value_change"] = merged["value"] - merged["value_prev"]
     changed = merged[merged["units_change"].abs() > 1e-9]
     return changed.sort_values("value_change", key=lambda s: s.abs(), ascending=False).reset_index(drop=True)
+
+
+def import_net_worth_rows(history_dir: str, source_csv: str) -> int:
+    """
+    Merge net-worth rows from another CSV (e.g. figures backfilled from past
+    emailed reports) into history_dir. Dates already recorded are kept as they
+    are; only new dates are added. Returns the number of rows added.
+    """
+    incoming = pd.read_csv(source_csv, dtype={"date": str})
+    if "date" not in incoming.columns or "net_worth" not in incoming.columns:
+        raise ValueError(f"{source_csv} needs at least 'date' and 'net_worth' columns")
+    os.makedirs(history_dir, exist_ok=True)
+    _, net_worth_path = _paths(history_dir)
+    _, existing = load_history(history_dir)
+    have = set(existing["date"]) if not existing.empty else set()
+    new_rows = incoming[~incoming["date"].isin(have)]
+    if new_rows.empty:
+        return 0
+    combined = pd.concat([existing, new_rows], ignore_index=True) if not existing.empty else new_rows
+    combined = combined.sort_values("date", kind="stable")
+    combined.to_csv(net_worth_path, index=False)
+    return len(new_rows)
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Portfolio Agent history tools.")
+    sub = parser.add_subparsers(dest="command", required=True)
+    imp = sub.add_parser("import", help="add net-worth rows from a CSV; dates already recorded are left alone")
+    imp.add_argument("csv")
+    imp.add_argument("--history-dir", default="history")
+    args = parser.parse_args()
+    added = import_net_worth_rows(args.history_dir, args.csv)
+    print(f"Added {added} row(s) to {os.path.join(args.history_dir, NET_WORTH_FILE)}")

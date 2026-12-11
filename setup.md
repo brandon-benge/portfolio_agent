@@ -159,6 +159,7 @@ platform_links:
 
 - Each run saves a dated snapshot to `history/` (git-ignored): `holdings_history.csv` (units, price and value per holding) and `net_worth_history.csv`. Re-running on the same day replaces that day's snapshot. These files are your record of change over time, so back them up and don't delete them. Update the units in `stock-portfolio.csv` when you buy, sell or vest shares. The next report will show what changed.
 - The email includes an attachment, `portfolio_report_YYYY-MM-DD.html`. Open it in a web browser (desktop works best; on a phone, save it to Files and open it in Safari) to filter by owner, platform, type or symbol, hover over charts, sort tables, and compare any two past reports. A copy is also saved in `output/`.
+- To add past figures (for example, totals backfilled from older emailed reports), run `python history.py import past.csv`. It adds rows for dates not already recorded and never overwrites existing ones.
 - Settings: `record_history`, `history_dir`, `interactive_report`, `report_output_dir` (see `params.example.yaml`).
 
 ## 5. Run the Project
