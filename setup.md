@@ -41,6 +41,24 @@ All inputs (stocks, cash & fixed income, home and mortgage, provider links) can 
 
 The program signs in as a Google *service account*, a robot account that can only see what you share with it. A personal Google login would need re-approving every 7 days for a personal script like this. A service account key doesn't.
 
+**Automatic (recommended):**
+
+1. Install the Google Cloud CLI, then open a new Terminal window:
+   ```sh
+   brew install --cask google-cloud-sdk
+   ```
+2. From the project folder, run (paste your Sheet's link):
+   ```sh
+   ./setup_google.sh --sheet "https://docs.google.com/spreadsheets/d/<id>/edit"
+   ```
+   It opens a browser for you to sign in to Google. Then it creates a project, enables the Sheets API, creates a read-only service account, saves its key to `~/.config/portfolio_agent/service-account.json` (readable only by you), and updates `params.yaml`. It's safe to re-run. Run `./setup_google.sh --help` for options.
+3. Share the Sheet with the email address the script prints (it ends in `iam.gserviceaccount.com`) as **Viewer**.
+4. Check it: `python sheet_inputs.py check params.yaml`
+
+If this is your first Google Cloud project and the script says it couldn't create one, open https://console.cloud.google.com/ once to accept the terms, then run it again.
+
+**Manual (if you'd rather click through it):**
+
 1. Go to https://console.cloud.google.com/ and create a project (e.g. "portfolio-agent").
 2. **APIs & Services > Library**: enable **Google Sheets API**.
 3. **IAM & Admin > Service Accounts > Create service account** (any name, no roles needed).
@@ -51,13 +69,13 @@ The program signs in as a Google *service account*, a robot account that can onl
    mv ~/Downloads/<downloaded-key>.json ~/.config/portfolio_agent/service-account.json
    chmod 600 ~/.config/portfolio_agent/service-account.json
    ```
-6. Copy the service account's email (it ends in `iam.gserviceaccount.com`). Share the Google Sheet with it as **Viewer**.
+6. Share the Google Sheet with the service account's email as **Viewer**.
 7. In `params.yaml`:
    ```yaml
    google_sheet: https://docs.google.com/spreadsheets/d/<id>/edit
    google_service_account_file: ~/.config/portfolio_agent/service-account.json
    ```
-8. Check it: `python sheet_inputs.py check params.yaml` prints exactly what the program will use.
+8. Check it: `python sheet_inputs.py check params.yaml`
 
 Treat the key file like a password. Anyone who has it can read the Sheet. To revoke access, delete the key in the Cloud Console or unshare the Sheet.
 
