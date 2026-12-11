@@ -149,5 +149,11 @@ if __name__ == "__main__":
     imp.add_argument("csv")
     imp.add_argument("--history-dir", default="history")
     args = parser.parse_args()
-    added = import_net_worth_rows(args.history_dir, args.csv)
+    csv_path = os.path.expanduser(args.csv)
+    if not os.path.isfile(csv_path):
+        raise SystemExit(f"File not found: {csv_path}\nCheck the path (in Finder, hold Option and right-click the file, then choose 'Copy as Pathname').")
+    try:
+        added = import_net_worth_rows(args.history_dir, csv_path)
+    except ValueError as e:
+        raise SystemExit(str(e))
     print(f"Added {added} row(s) to {os.path.join(args.history_dir, NET_WORTH_FILE)}")
