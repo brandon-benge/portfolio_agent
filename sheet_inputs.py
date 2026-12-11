@@ -40,7 +40,7 @@ from logging_utils import log
 STOCKS = "Stocks"
 CASH = "Cash & Fixed Income"
 HOME = "Home"
-PROVIDERS = "Providers"
+PROVIDERS = "Providers"  # older Sheets only; links now live in a Link column on each tab
 CREDIT = "Credit Cards"
 README = "Read Me"
 
@@ -52,6 +52,7 @@ COLUMNS = {
         ("units", "Units", ["shares", "quantity"]),
         ("type", "Type", ["account type"]),
         ("owner", "Owner", []),
+        ("url", "Link", ["website", "url", "login"]),
     ],
     CASH: [
         ("platform", "Account", ["provider", "platform", "institution", "bank"]),
@@ -59,6 +60,7 @@ COLUMNS = {
         ("owner", "Owner", []),
         ("current_value", "Current Value", ["value", "balance"]),
         ("annual_rate", "Annual Growth %", ["annual growth", "rate", "interest rate", "apy", "rate %"]),
+        ("url", "Link", ["website", "url", "login"]),
     ],
     HOME: [
         ("name", "Property", ["name", "home"]),
@@ -221,6 +223,11 @@ def parse_tables(sheets: Dict[str, pd.DataFrame], path: str) -> Dict[str, Any]:
     Turn raw tabs into {"stocks": DataFrame, "stable": DataFrame | None,
     "real_estate": [dict], "platform_links": {name: url}}, the shapes the rest
     of the program already uses. `path` only labels error messages.
+
+    Provider links come from the Link column on the Stocks and Cash & Fixed
+    Income tabs (the first link given for a provider wins). A Providers tab,
+    from Sheets made before the Link columns existed, is still read and fills
+    in providers that have no Link on those tabs.
     """
     stocks_raw = _find_sheet(sheets, STOCKS)
     if stocks_raw is None:
@@ -232,12 +239,25 @@ def parse_tables(sheets: Dict[str, pd.DataFrame], path: str) -> Dict[str, Any]:
     for col in ["platform", "type", "owner"]:
         stocks[col] = stocks[col].fillna("Unspecified").astype(str)
 
+    links: Dict[str, str] = {}
+
+    def add_links(df: pd.DataFrame) -> None:
+        if "url" not in df.columns:
+            return
+        for _, r in df.dropna(subset=["platform", "url"]).iterrows():
+            key = str(r["platform"]).strip()
+            if key.lower() not in {k.lower() for k in links}:
+                links[key] = str(r["url"]).strip()
+
+    add_links(stocks)
+
     stable = None
     cash_raw = _find_sheet(sheets, CASH)
     if cash_raw is not None:
         cash = _standardize(cash_raw, CASH, path)
         cash["current_value"] = _to_number(cash["current_value"], CASH, "Current Value")
         cash = cash.dropna(subset=["platform", "current_value"])
+        add_links(cash)
         rates = _to_number(cash["annual_rate"], CASH, "Annual Growth %") if "annual_rate" in cash.columns else pd.Series([None] * len(cash))
         cash["rate_of_return"] = [_rate_to_multiplier(r) for r in rates]
         for col in ["type", "owner"]:
@@ -261,11 +281,13 @@ def parse_tables(sheets: Dict[str, pd.DataFrame], path: str) -> Dict[str, Any]:
                 "mortgage_url": r.get("mortgage_url") if pd.notna(r.get("mortgage_url")) else None,
             })
 
-    links: Dict[str, str] = {}
     prov_raw = _find_sheet(sheets, PROVIDERS)
     if prov_raw is not None:
         prov = _standardize(prov_raw, PROVIDERS, path).dropna(subset=["platform", "url"])
-        links = {str(r["platform"]): str(r["url"]) for _, r in prov.iterrows()}
+        for _, r in prov.iterrows():
+            key = str(r["platform"]).strip()
+            if key.lower() not in {k.lower() for k in links}:
+                links[key] = str(r["url"]).strip()
 
     credit_cards = None  # None = no tab, so params.yaml credit_cards still apply
     credit_raw = _find_sheet(sheets, CREDIT)
@@ -327,10 +349,15 @@ def write_workbook(
         url = clean_url(url)
         if url:
             link_lookup.setdefault(str(name).strip().lower(), url)
-    providers = {}
-    for name in list(stocks["platform"].astype(str)) + list(stable["platform"].astype(str)) + list((platform_links or {}).keys()):
-        providers.setdefault(name.strip().lower(), name.strip())
-    providers = sorted(providers.values(), key=str.lower)
+    linked = set()
+
+    def link_once(provider: Any) -> Optional[str]:
+        """The provider's link on its first row only; one link per provider is enough."""
+        key = str(provider).strip().lower()
+        if key in linked:
+            return None
+        linked.add(key)
+        return link_lookup.get(key)
 
     wb = Workbook()
     header_font = Font(bold=True, color="FFFFFF")
@@ -354,17 +381,19 @@ def write_workbook(
         ws.freeze_panes = "A2"
         return ws
 
-    ws = sheet(STOCKS, ["Symbol", "Provider", "Units", "Type", "Owner", "Notes"],
-               [[r["symbol"], r["platform"], float(r["units"]), r["type"], r["owner"], None] for _, r in stocks.iterrows()],
-               [12, 18, 12, 14, 14, 40])
+    ws = sheet(STOCKS, ["Symbol", "Provider", "Units", "Type", "Owner", "Link", "Notes"],
+               [[r["symbol"], r["platform"], float(r["units"]), r["type"], r["owner"], link_once(r["platform"]), None]
+                for _, r in stocks.iterrows()],
+               [12, 18, 12, 14, 14, 40, 40])
     dv = DataValidation(type="list", formula1='"' + ",".join(TYPE_CHOICES) + '"', allow_blank=True, showErrorMessage=False)
     ws.add_data_validation(dv)
     dv.add("D2:D500")
 
-    sheet(CASH, ["Account", "Type", "Owner", "Current Value", "Annual Growth %", "Notes"],
-          [[r["platform"], r.get("type", ""), r.get("owner", ""), float(r["current_value"]), float(r.get("rate_of_return", 1) or 1) - 1, None]
+    sheet(CASH, ["Account", "Type", "Owner", "Current Value", "Annual Growth %", "Link", "Notes"],
+          [[r["platform"], r.get("type", ""), r.get("owner", ""), float(r["current_value"]), float(r.get("rate_of_return", 1) or 1) - 1,
+            link_once(r["platform"]), None]
            for _, r in stable.iterrows()],
-          [22, 14, 14, 16, 16, 40], {"D": money, "E": "0.00%"})
+          [22, 14, 14, 16, 16, 40, 40], {"D": money, "E": "0.00%"})
 
     sheet(HOME, ["Property", "Owner", "Estimated Value", "Mortgage Balance", "Value Link", "Mortgage Link", "Notes"],
           [[p.get("name"), p.get("owner"), float(p.get("value", 0)), float(p.get("mortgage_balance", 0)), p.get("url"), p.get("mortgage_url"), None]
@@ -379,9 +408,6 @@ def write_workbook(
            for c in credit_cards],
           [22, 14, 16, 12, 40, 30], {"C": money, "D": "0.00%"})
 
-    sheet(PROVIDERS, ["Provider", "Website", "Notes"],
-          [[p, link_lookup.get(p.strip().lower()), None] for p in providers], [22, 50, 30])
-
     readme = wb.active
     readme.title = README
     lines = [
@@ -390,11 +416,12 @@ def write_workbook(
         ("Update this Sheet before each report. The program reads it straight from Google Drive.", False),
         ("Keep the tab names and the header rows as they are. The program finds columns by their header names.", False),
         ("", False),
-        ("Stocks: one row per holding. Provider must match a name on the Providers sheet. Type: ETF, Stock, IRA, Roth-IRA (or your own).", False),
+        ("Stocks: one row per holding. Type: ETF, Stock, IRA, Roth-IRA (or your own).", False),
         ("   Change Units when you buy, sell or vest shares. Each report records units, so you can see change over time.", False),
         ("Cash & Fixed Income: savings, CDs, etc. Update Current Value before each run. Annual Growth % is used for the retirement projection.", False),
         ("Home: estimated value and remaining mortgage. Update them when you get a new estimate or statement. Links are optional.", False),
-        ("Providers: each provider's website. These become clickable links in the email and the interactive report.", False),
+        ("Link columns (optional): the provider's website, which becomes a clickable link in the email and the interactive report.", False),
+        ("   On Stocks, one link per provider is enough: put it on any one row for that provider.", False),
         ("Credit Cards: current balance owed on each card (as a positive number). It counts against net worth. APR % and Link are optional.", False),
         ("", False),
         ("Extra columns (like Notes), blank rows and extra tabs are ignored.", False),

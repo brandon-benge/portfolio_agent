@@ -92,7 +92,7 @@ All inputs (stocks, cash and fixed income, home and mortgage, provider links, cr
    If you already have CSV files from Option B, pre-fill it from them instead:
    `python3 sheet_inputs.py template portfolio-inputs.xlsx --from-config params.yaml`
 2. Upload `portfolio-inputs.xlsx` to https://drive.google.com. Right-click it and choose **Open with > Google Sheets**, then **File > Save as Google Sheets**. Delete the uploaded .xlsx afterwards so there's only one copy.
-3. The Sheet has these tabs: **Stocks**, **Cash & Fixed Income**, **Home**, **Providers**, **Credit Cards** (plus **Read Me**). Fill in your data. Keep the tab names and header rows. Extra columns like *Notes* are fine.
+3. The Sheet has these tabs: **Stocks**, **Cash & Fixed Income**, **Home**, **Credit Cards** (plus **Read Me**). Fill in your data. Keep the tab names and header rows. Extra columns like *Notes* are fine.
 4. Optional: share it with your family as **Editors** (the **Share** button, top right).
 
 Skip A1 if you already have the Sheet.
@@ -199,7 +199,7 @@ It installs anything missing, builds the report and emails it.
 
 Optional settings. Each one says where it goes for Option A (Sheet) and Option B (CSV).
 
-**Sheet tabs win:** with Option A, the Sheet's tabs are used and the matching `params.yaml` settings are ignored. The exceptions: an empty **Home** or **Providers** tab, or a missing **Credit Cards** tab, falls back to `params.yaml`. (An empty Credit Cards tab means no card debt.)
+**Sheet tabs win:** with Option A, the Sheet's tabs are used and the matching `params.yaml` settings are ignored. The exceptions: an empty **Home** tab, empty *Link* columns, or a missing **Credit Cards** tab falls back to `params.yaml`. (An empty Credit Cards tab means no card debt.)
 
 ### Net worth: home and mortgage
 
@@ -224,7 +224,7 @@ Balances count against net worth. The email and interactive report show each car
 
 ### Links to your providers
 
-- **Option A:** the **Providers** tab.
+- **Option A:** the *Link* column on the **Stocks** and **Cash & Fixed Income** tabs. On Stocks, one link per provider is enough: put it on any one row for that provider. (A **Providers** tab from an older Sheet is still read, but you can delete it once the Link columns are filled in.)
 - **Option B:** in `params.yaml`:
   ```yaml
   platform_links:
