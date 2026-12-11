@@ -67,6 +67,7 @@ def link_for(platform: Any, links: Dict[str, str]) -> Optional[str]:
 def html_link(text: Any, url: Optional[str], color: str = "#2f7fd8") -> str:
     """Escaped HTML for `text`, wrapped in a link when a URL is known."""
     safe_text = html.escape(str(text))
+    url = clean_url(url)
     if not url:
         return safe_text
     return f"<a href=\"{html.escape(url, quote=True)}\" style=\"color:{color};\" target=\"_blank\" rel=\"noopener noreferrer\">{safe_text}</a>"

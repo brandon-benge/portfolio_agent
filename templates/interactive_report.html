@@ -97,6 +97,18 @@
   .acct .a-note { color: var(--text-secondary); font-size: .8rem; }
   footer { color: var(--text-secondary); font-size: .8rem; margin-top: 24px; }
   @media print { nav.toc, .filters { display: none; } section { break-inside: avoid; } }
+  .highlights { margin: 0; padding-left: 20px; }
+  .highlights li { margin: 0 0 6px; }
+  .sheet-btn { display: block; text-align: center; background: var(--s1); color: #fff; text-decoration: none; font-weight: 600; border-radius: 10px; padding: 12px 16px; margin-top: 12px; }
+  .ratio { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--grid); }
+  .ratio .r-val { font-size: 1.15rem; font-weight: 650; text-align: right; font-variant-numeric: tabular-nums; }
+  .ratio .r-status { text-align: right; font-size: .8rem; font-weight: 600; }
+  .ratio .r-explain, .ratio .r-formula { color: var(--text-secondary); font-size: .82rem; }
+  .ratio .r-explain.wide, .ratio .r-formula { grid-column: 1 / -1; }
+  .ratio .r-status { align-self: start; }
+  .ratio .r-formula { font-variant-numeric: tabular-nums; }
+  .status-good, .static-only .status-good { color: var(--up); } .status-watch, .static-only .status-watch { color: #8a5a00; }
+  @media (prefers-color-scheme: dark) { .status-watch { color: #e0a43a; } }
   /* Simple view (no JavaScript) vs interactive view */
   .js .static-only { display: none; }
   .no-js .js-only { display: none; }
@@ -135,6 +147,7 @@ __STATIC_VIEW__
   </div>
   <nav class="toc js-only" aria-label="Sections">
     <a href="#networth">Net worth</a>
+    <a href="#ratios">Key ratios</a>
     <a href="#accounts">Your accounts</a>
     <a href="#investments">Investments</a>
     <a href="#overtime">Change over time</a>
@@ -142,6 +155,12 @@ __STATIC_VIEW__
     <a href="#home">Home</a>
     <a href="#credit">Credit cards</a>
   </nav>
+
+  <section class="js-only" id="summary" aria-labelledby="h-sum">
+    <h2 id="h-sum">In one minute</h2>
+    <ul class="highlights" id="highlights"></ul>
+    <a class="sheet-btn" id="sheet-btn" target="_blank" rel="noopener noreferrer" hidden>✏️ Update the numbers in the Google Sheet</a>
+  </section>
 
   <section class="js-only" id="networth" aria-labelledby="h-nw">
     <h2 id="h-nw">Net worth</h2>
@@ -153,6 +172,12 @@ __STATIC_VIEW__
     <div class="legend" id="nw-legend"></div>
     <div class="bars" id="nw-bars"></div>
     <div class="chart" id="nw-bars-chart"></div>
+  </section>
+
+  <section class="js-only" id="ratios" aria-labelledby="h-ratios">
+    <h2 id="h-ratios">Key ratios</h2>
+    <div class="sub">Each with how it's calculated. ✓ Healthy and ⚠ Watch use common rules of thumb.</div>
+    <div id="ratios-list"></div>
   </section>
 
   <section class="js-only" id="accounts" aria-labelledby="h-acct">
@@ -207,7 +232,7 @@ __STATIC_VIEW__
 
   <section class="js-only" id="credit" aria-labelledby="h-credit">
     <h2 id="h-credit">Credit cards</h2>
-    <div class="sub">Balances owed, entered in the Credit Cards tab. They count against net worth.</div>
+    <div class="sub">Current balances from the Credit Cards tab. They count against net worth until paid.</div>
     <div class="table-wrap"><table id="credit-table"></table></div>
     <div class="caveat" id="credit-note"></div>
   </section>
@@ -258,8 +283,9 @@ __STATIC_VIEW__
     return a;
   }
   function colorVar(i) { return "var(" + SLOTS[i % SLOTS.length] + ")"; }
+  // debt: true = lower is better; "neutral" = no good/bad color (card balances paid monthly)
   function deltaSpan(v, f, debt) {
-    var good = debt ? v < 0 : v > 0, bad = debt ? v > 0 : v < 0;
+    var good = debt === "neutral" ? false : debt ? v < 0 : v > 0, bad = debt === "neutral" ? false : debt ? v > 0 : v < 0;
     var s = el("span", { class: good ? "delta-up" : bad ? "delta-down" : "" }, (v > 0 ? "▲ " : v < 0 ? "▼ " : "") + signed(v, f));
     return s;
   }
@@ -465,6 +491,33 @@ __STATIC_VIEW__
   // ---------- Header ----------
   document.getElementById("generated").textContent = "As of " + fmtDate(parseDate(D.generated)) + (D.retirement_year ? " · Retirement target " + D.retirement_year : "");
 
+  // ---------- Summary, Sheet link, ratios ----------
+  var M = D.metrics || {}, CARRY = !!M.cards_carry_balance;
+  (function summary() {
+    var ul = document.getElementById("highlights");
+    (M.highlights || []).forEach(function (h) {
+      var li = el("li");
+      if (h.status === "watch") li.appendChild(document.createTextNode("⚠ "));
+      li.appendChild(el("strong", null, h.bold));
+      li.appendChild(document.createTextNode(" " + h.text));
+      ul.appendChild(li);
+    });
+    if (!ul.children.length) document.getElementById("summary").hidden = true;
+    var url = safeUrl(D.sheet_url), b = document.getElementById("sheet-btn");
+    if (url) { b.href = url; b.hidden = false; }
+    var list = document.getElementById("ratios-list");
+    (M.ratios || []).forEach(function (r) {
+      var row = el("div", { class: "ratio" });
+      row.appendChild(el("strong", null, r.label));
+      row.appendChild(el("div", { class: "r-val" }, r.display));
+      if (r.status) { row.appendChild(el("div", { class: "r-explain" }, r.explain)); row.appendChild(el("div", { class: "r-status status-" + r.status }, r.status === "good" ? "✓ Healthy" : "⚠ Watch")); }
+      else row.appendChild(el("div", { class: "r-explain wide" }, r.explain));
+      if (r.formula) row.appendChild(el("div", { class: "r-formula" }, "= " + r.formula));
+      list.appendChild(row);
+    });
+    if (!list.children.length) document.getElementById("ratios").hidden = true;
+  })();
+
   // ---------- Net worth ----------
   var NW = D.net_worth;
   document.getElementById("nw-hero").textContent = usd0.format(NW.net_worth);
@@ -480,7 +533,7 @@ __STATIC_VIEW__
   function tile(label, value, note, prevValue, debt) {
     var t = el("div", { class: "tile" });
     t.appendChild(el("div", { class: "label" }, label));
-    t.appendChild(el("div", { class: "value" }, usd0.format(value) + (debt ? " owed" : "")));
+    t.appendChild(el("div", { class: "value" }, usd0.format(value)));
     var n = el("div", { class: "note" });
     if (prevValue != null) { n.appendChild(deltaSpan(value - prevValue, usd0, debt)); n.appendChild(document.createTextNode(" since last")); if (note) n.appendChild(document.createTextNode(" · " + note)); }
     else if (note) n.textContent = note;
@@ -494,7 +547,8 @@ __STATIC_VIEW__
   var CC = D.credit_cards || [], ccDebt = NW.credit_card_debt || 0;
   if (CC.length || ccDebt || (P && P.credit_card_debt)) {
     var ccInterest = CC.reduce(function (a, c) { return a + (c.monthly_interest || 0); }, 0);
-    tile("Credit cards", ccDebt, CC.length + " card" + (CC.length === 1 ? "" : "s") + (ccInterest ? " · ~" + usd0.format(ccInterest) + "/mo interest" : ""), P ? (P.credit_card_debt || 0) : null, true);
+    if (CARRY) tile("Credit cards", ccDebt, CC.length + " card" + (CC.length === 1 ? "" : "s") + (ccInterest ? " · ~" + usd0.format(ccInterest) + "/mo interest" : ""), P ? (P.credit_card_debt || 0) : null, true);
+    else tile("Credit card balances", ccDebt, "paid in full monthly", null, true);
   }
 
   (function compositionBars() {
@@ -693,7 +747,7 @@ __STATIC_VIEW__
       { key: "home_equity", name: "Home equity", color: colorVar(2) },
       { key: "stable_value", name: "Cash & fixed income", color: colorVar(3) }
     ];
-    if (NH.some(function (r) { return +r.credit_card_debt > 0; })) defs.push({ key: "credit_card_debt", name: "Credit card debt", color: colorVar(7) });
+    if (NH.some(function (r) { return +r.credit_card_debt > 0; })) defs.push({ key: "credit_card_debt", name: "Credit card balances", color: colorVar(7) });
     var nwSeries = defs.map(function (d) { return { name: d.name, color: d.color, pts: NH.map(function (r) { return [parseDate(r.date), +r[d.key]]; }) }; });
     renderLegend(leg, nwSeries.map(function (s) { return { name: s.name, color: s.color }; }), "line");
 
@@ -735,9 +789,9 @@ __STATIC_VIEW__
       cmpSummary.appendChild(deltaSpan(nb.investments - na.investments, usd0));
       cmpSummary.appendChild(document.createTextNode(" · home equity "));
       cmpSummary.appendChild(deltaSpan(nb.home_equity - na.home_equity, usd0));
-      if ((+nb.credit_card_debt || 0) || (+na.credit_card_debt || 0)) {
-        cmpSummary.appendChild(document.createTextNode(" · credit card debt "));
-        cmpSummary.appendChild(deltaSpan((+nb.credit_card_debt || 0) - (+na.credit_card_debt || 0), usd0, true));
+      if (CARRY && ((+nb.credit_card_debt || 0) || (+na.credit_card_debt || 0))) {
+        cmpSummary.appendChild(document.createTextNode(" · card balances "));
+        cmpSummary.appendChild(deltaSpan((+nb.credit_card_debt || 0) - (+na.credit_card_debt || 0), usd0, CARRY ? true : "neutral"));
       }
       cmpWrap.style.display = "";
       cmpNote.textContent = "";
@@ -813,11 +867,13 @@ __STATIC_VIEW__
         { key: "name", label: "Card", render: function (r) { return linkTo(r.name, r.url); } },
         { key: "balance", label: "Balance", num: true, render: function (r) { return usd0.format(r.balance); } },
         { key: "apr", label: "APR", num: true, render: function (r) { return r.apr == null ? "" : (r.apr * 100).toFixed(2) + "%"; } },
-        { key: "monthly_interest", label: "Est. monthly interest", num: true, render: function (r) { return r.monthly_interest ? usd0.format(r.monthly_interest) : ""; } },
+      ].concat(CARRY ? [{ key: "monthly_interest", label: "Est. monthly interest", num: true, render: function (r) { return r.monthly_interest ? usd0.format(r.monthly_interest) : ""; } }] : []).concat([
         { key: "owner", label: "Owner" },
-        { key: "share", label: "% of card debt", num: true, sortValue: function (r) { return r.balance; }, render: function (r) { return ccTot ? (r.balance / ccTot * 100).toFixed(0) + "%" : ""; } }
-      ], cc, { sortKey: "balance", footer: { name: "Total", balance: usd0.format(ccTot), monthly_interest: ccInt ? usd0.format(ccInt) : "" } });
-      if (ccInt) document.getElementById("credit-note").textContent = "Estimated interest is balance × APR ÷ 12, if the balance carries over to next month. Balances paid in full each month don't accrue interest.";
+        { key: "share", label: "% of card balances", num: true, sortValue: function (r) { return r.balance; }, render: function (r) { return ccTot ? (r.balance / ccTot * 100).toFixed(0) + "%" : ""; } }
+      ]), cc, { sortKey: "balance", footer: { name: "Total", balance: usd0.format(ccTot), monthly_interest: ccInt ? usd0.format(ccInt) : "" } });
+      document.getElementById("credit-note").textContent = CARRY
+        ? "Estimated interest is balance × APR ÷ 12 while the balance carries over to next month."
+        : "Current statement balances, paid in full each month.";
     }
   })();
 

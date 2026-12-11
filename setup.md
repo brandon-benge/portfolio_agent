@@ -220,7 +220,11 @@ Net worth = investments + cash/fixed income + home value − mortgage − credit
 - **Option A:** the **Credit Cards** tab: *Card*, *Owner*, *Balance* (amount owed, as a positive number), and optionally *APR %* and *Link*. If your Sheet was made before this tab existed, add a tab named **Credit Cards** with the header row `Card | Owner | Balance | APR % | Link`.
 - **Option B:** `credit_cards:` in `params.yaml` (see `params.example.yaml`).
 
-Balances count against net worth. The email and interactive report show each card, its APR and estimated monthly interest (balance × APR ÷ 12). Each run records the total, so you can watch it go down.
+Balances count against net worth. By default the report assumes cards are **paid in full each month**: it shows the current statement balances as "paid in full monthly", with no interest estimate and no warning. If you ever carry a balance, add `credit_cards_carry_balance: true` to `params.yaml`; the report then shows each card's estimated monthly interest (balance × APR ÷ 12), the change since the last report, and a Watch note.
+
+### Key ratios
+
+The email's **Key ratios** card marks each ratio ✓ Healthy or ⚠ Watch using common rules of thumb: cash at least 1× card balances, debt under 50% of assets, loan-to-value under 80%, and no single company (not counting funds like VOO) over 10% of investments. Liquid net worth and retirement share are shown for context, without a label.
 
 ### Links to your providers
 

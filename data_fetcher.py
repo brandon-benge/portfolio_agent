@@ -50,3 +50,41 @@ def fetch_price_history(tickers: list[str]) -> Dict[str, Any]:
         else:
             log(f"No suitable price column found for {ticker}. Skipping.", "WARNING")
     return price_history
+
+
+def fetch_quote_types(tickers: list[str], cache_path: str | None = None) -> Dict[str, str]:
+    """
+    What kind of security each ticker is, from Yahoo Finance: "EQUITY" (a single
+    company), "ETF", "MUTUALFUND", ... Used to tell single stocks from funds.
+    Results are cached in `cache_path` (JSON), since a ticker's kind doesn't
+    change. Tickers that can't be looked up are left out.
+    """
+    import json
+    import os
+    cached: Dict[str, str] = {}
+    if cache_path and os.path.exists(cache_path):
+        try:
+            with open(cache_path) as f:
+                cached = json.load(f)
+        except (OSError, ValueError):
+            cached = {}
+    changed = False
+    for ticker in tickers:
+        if ticker in cached:
+            continue
+        try:
+            kind = (yf.Ticker(ticker).info or {}).get("quoteType")
+        except Exception as e:  # network or parsing problems: skip this ticker
+            log(f"Could not look up what kind of security {ticker} is: {e}", "DEBUG")
+            kind = None
+        if kind:
+            cached[ticker] = str(kind).upper()
+            changed = True
+    if cache_path and changed:
+        try:
+            os.makedirs(os.path.dirname(os.path.abspath(cache_path)), exist_ok=True)
+            with open(cache_path, "w") as f:
+                json.dump(cached, f, indent=1, sort_keys=True)
+        except OSError as e:
+            log(f"Could not save {cache_path}: {e}", "DEBUG")
+    return {t: cached[t] for t in tickers if t in cached}

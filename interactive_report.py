@@ -16,6 +16,8 @@ from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
+from metrics import nice_date
+
 TEMPLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates", "interactive_report.html")
 
 
@@ -58,6 +60,8 @@ def build_report_data(
     platform_links: Optional[Dict[str, str]] = None,
     credit_cards: Optional[List[Dict[str, Any]]] = None,
     accounts: Optional[List[Dict[str, Any]]] = None,
+    metrics: Optional[Dict[str, Any]] = None,
+    sheet_url: Optional[str] = None,
 ) -> Dict[str, Any]:
     holdings = holdings_df.copy()
     if previous_holdings is not None and not previous_holdings.empty:
@@ -103,6 +107,8 @@ def build_report_data(
         "links": platform_links or {},
         "credit_cards": credit_cards or [],
         "accounts": accounts or [],
+        "metrics": metrics or {},
+        "sheet_url": sheet_url,
         "history": {
             "net_worth": _records(net_worth_history, list(net_worth_history.columns)),
             "holdings": _records(holdings_history, ["date", "symbol", "platform", "type", "owner", "units", "value"]),
@@ -126,11 +132,13 @@ def _usd(v: Any) -> str:
     return ("−" if v < 0 else "") + f"${abs(v):,.0f}"
 
 
-def _delta(v: float, debt: bool = False) -> str:
+def _delta(v: float, debt: bool = False, neutral: bool = False) -> str:
     if abs(v) < 0.5:
         return "<span class='sub'>no change</span>"
-    good = v < 0 if debt else v > 0
     arrow = "▲" if v > 0 else "▼"
+    if neutral:
+        return f"<span class='sub'>{arrow} {_usd(abs(v))}</span>"
+    good = v < 0 if debt else v > 0
     return f"<span class='{'delta-up' if good else 'delta-down'}'>{arrow} {_usd(abs(v))}</span>"
 
 
@@ -178,19 +186,33 @@ def build_static_view(data: Dict[str, Any]) -> str:
     links = data.get("links") or {}
     out: List[str] = []
 
+    metrics = data.get("metrics") or {}
+    carry = bool(metrics.get("cards_carry_balance"))
     out.append("<div class='notice'>This is the simple view. For interactive charts, filters and comparisons, "
                "open this file in a web browser on a computer.</div>")
+
+    # In one minute + Sheet link
+    items = "".join(
+        f"<li>{'⚠ ' if h.get('status') == 'watch' else ''}<strong>{_e(h.get('bold'))}</strong> {_e(h.get('text'))}</li>"
+        for h in metrics.get("highlights") or [])
+    sheet = _link("✏️ Update the numbers in the Google Sheet", data.get("sheet_url")) if data.get("sheet_url") else ""
+    if items or sheet:
+        out.append("<section><h2>In one minute</h2>" + (f"<ul class='highlights'>{items}</ul>" if items else "")
+                   + (f"<p>{sheet}</p>" if sheet else "") + "</section>")
 
     # Net worth
     rows = [("Investments", "investments", False), ("Cash &amp; fixed income", "stable_value", False),
             ("Home equity", "home_equity", False)]
     if nw.get("credit_card_debt") or (prev and prev.get("credit_card_debt")):
-        rows.append(("Credit cards owed", "credit_card_debt", True))
+        rows.append(("Credit card balances", "credit_card_debt", True))
     body = ""
     for label, key, debt in rows:
-        change = f"<td class='num'>{_delta(float(nw.get(key, 0)) - float(prev.get(key, 0) or 0), debt)}</td>" if prev else ""
+        if key == "credit_card_debt" and not carry:
+            change = "<td class='num'><span class='sub'>—</span></td>" if prev else ""  # paid monthly: no trend
+        else:
+            change = f"<td class='num'>{_delta(float(nw.get(key, 0)) - float(prev.get(key, 0) or 0), debt)}</td>" if prev else ""
         body += f"<tr><td>{label}</td><td class='num'>{_usd(nw.get(key))}</td>{change}</tr>"
-    since = (f"<div class='sub'>{_delta(float(nw.get('net_worth', 0)) - float(prev.get('net_worth', 0) or 0))} since the last report on {_e(prev_date)}</div>"
+    since = (f"<div class='sub'>{_delta(float(nw.get('net_worth', 0)) - float(prev.get('net_worth', 0) or 0))} since the last report on {_e(nice_date(prev_date))}</div>"
              if prev else "")
     head = "<th></th><th class='num'>Value</th>" + ("<th class='num'>Change</th>" if prev else "")
     out.append(
@@ -199,6 +221,20 @@ def build_static_view(data: Dict[str, Any]) -> str:
         f"<div class='table-wrap'><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>"
         f"<div class='caveat'>Home: {_usd(nw.get('home_value'))} value − {_usd(nw.get('mortgage_balance'))} mortgage.</div>"
         "</section>")
+
+    # Key ratios
+    ratio_rows = ""
+    for r in metrics.get("ratios") or []:
+        status = ""
+        if r.get("status") == "good":
+            status = "<div class='status-good' style='font-size:.78rem'>✓ Healthy</div>"
+        elif r.get("status") == "watch":
+            status = "<div class='status-watch' style='font-size:.78rem'>⚠ Watch</div>"
+        formula = f"<div class='cell-sub'>= {_e(r.get('formula'))}</div>" if r.get("formula") else ""
+        ratio_rows += (f"<tr><td><strong>{_e(r.get('label'))}</strong><div class='cell-sub'>{_e(r.get('explain'))}</div>{formula}</td>"
+                       f"<td class='num'><strong>{_e(r.get('display'))}</strong>{status}</td></tr>")
+    if ratio_rows:
+        out.append("<section><h2>Key ratios</h2><div class='table-wrap'><table><tbody>" + ratio_rows + "</tbody></table></div></section>")
 
     # Accounts: one row per account (provider + type + owner)
     items = []
@@ -281,13 +317,15 @@ def build_static_view(data: Dict[str, Any]) -> str:
         rows_html = "".join(
             f"<tr><td>{_two_line(_link(c.get('name'), c.get('url')), _e(c.get('owner') or ''))}</td><td class='num'>{_usd(c.get('balance'))}</td>"
             f"<td class='num'>{'' if c.get('apr') is None else f'{float(c['apr']) * 100:.2f}%'}</td>"
-            f"<td class='num'>{_usd(c.get('monthly_interest')) if c.get('monthly_interest') else ''}</td></tr>"
+            + (f"<td class='num'>{_usd(c.get('monthly_interest')) if c.get('monthly_interest') else ''}</td>" if carry else "") + "</tr>"
             for c in cards)
-        out.append("<section><h2>Credit cards</h2><div class='table-wrap'><table><thead><tr><th>Card</th><th class='num'>Balance</th>"
-                   "<th class='num'>APR</th><th class='num'>Interest /mo</th></tr></thead>"
-                   f"<tbody>{rows_html}</tbody><tfoot><tr><td>Total</td><td class='num'>{_usd(tot)}</td><td></td>"
-                   f"<td class='num'>{_usd(interest) if interest else ''}</td></tr></tfoot></table></div>"
-                   "<div class='caveat'>Interest is estimated as balance × APR ÷ 12, if the balance carries over.</div></section>")
+        head = "<th>Card</th><th class='num'>Balance</th><th class='num'>APR</th>" + ("<th class='num'>Interest /mo</th>" if carry else "")
+        foot = f"<td>Total</td><td class='num'>{_usd(tot)}</td><td></td>" + (f"<td class='num'>{_usd(interest) if interest else ''}</td>" if carry else "")
+        note = ("Interest is estimated as balance × APR ÷ 12 while balances carry over." if carry
+                else "Current statement balances, paid in full each month.")
+        out.append(f"<section><h2>Credit cards</h2><div class='table-wrap'><table><thead><tr>{head}</tr></thead>"
+                   f"<tbody>{rows_html}</tbody><tfoot><tr>{foot}</tr></tfoot></table></div>"
+                   f"<div class='caveat'>{note}</div></section>")
     return "\n".join(out)
 
 

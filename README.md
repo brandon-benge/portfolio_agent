@@ -5,8 +5,8 @@ Portfolio Agent is a secure, automated portfolio reporting tool for multi-owner,
 ## Features
 - Reads holdings, cash accounts, home/mortgage and provider links from a shared Google Sheet (or local CSV files)
 - Fetches historical prices and calculates growth metrics
-- Generates pie, line, and bar charts for portfolio analysis
-- Produces a detailed HTML/email report with embedded charts
+- Phone-friendly email: a one-minute summary, key ratios (cash ÷ card balances, debt ÷ assets, loan-to-value, liquid net worth, retirement share, largest single stock) marked Healthy or Watch, a net worth trend, and a button to update the Google Sheet
+- Bar and line charts for portfolio analysis, styled to read well on a phone
 - Supports secure email delivery via Gmail SMTP (with macOS Keychain integration)
 - Downloadable HTML report with all charts embedded
 - Net worth: includes home value, mortgage and credit card debt alongside investments and cash

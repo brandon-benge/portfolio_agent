@@ -49,6 +49,10 @@ real_estate:
 #     apr: 24.99
 #     url: https://www.example.com/login
 
+# Cards are treated as paid in full every month: no interest estimate and no
+# warning. Set to true if you carry a balance, to show estimated interest.
+credit_cards_carry_balance: false
+
 # --- Change over time ------------------------------------------------------
 # Every run saves a dated snapshot of units held and the net-worth breakdown
 # here (re-running on the same day replaces that day's snapshot).

@@ -4,9 +4,10 @@ main.py
 Entry point for the Portfolio Agent workflow. Loads configuration, processes portfolio data, generates charts, builds the report, and sends email or creates a downloadable HTML report.
 """
 
-from data_fetcher import fetch_price_history
+from data_fetcher import fetch_price_history, fetch_quote_types
 from retirement_calculator import project_retirement_value
-from chart_generator import generate_growth_chart, generate_type_chart, generate_platform_chart, generate_summary_bar_charts, generate_combined_charts
+from chart_generator import generate_growth_chart, generate_type_chart, generate_platform_chart, generate_owner_chart, generate_net_worth_chart
+from metrics import compute_metrics
 from report_builder import build_email_summary
 from email_utils import send_email
 from logging_utils import log
@@ -154,22 +155,10 @@ def main() -> None:
         lambda s: float(100 * (price_data[s].dropna().iloc[-1] / price_data[s].dropna().iloc[0] - 1))
     )
     chart_path = generate_growth_chart(price_data)
-    log("Generated growth chart", "INFO")
-    from chart_generator import generate_symbol_pie_chart
-    symbol_pie_path = generate_symbol_pie_chart(price_data, df)
-    log("Generated symbol pie chart", "INFO")
-    # Use the aggregated df for all chart functions
     type_chart_path = generate_type_chart(price_data, df)
     platform_chart_path = generate_platform_chart(price_data, df)
-    type_bar_path, platform_bar_path = generate_summary_bar_charts(price_data, df)
-    type_combined_path, platform_combined_path = generate_combined_charts(type_chart_path, type_bar_path, platform_chart_path, platform_bar_path)
-    log("Generated type/platform charts", "DEBUG")
-    # Owner-based charts
-    from chart_generator import generate_owner_chart, generate_owner_bar_chart, generate_owner_combined_chart
     owner_line_path = generate_owner_chart(price_data, df)
-    owner_bar_path = generate_owner_bar_chart(price_data, df)
-    owner_combined_path = generate_owner_combined_chart(owner_line_path, owner_bar_path)
-    log("Generated owner charts", "DEBUG")
+    log("Generated charts", "INFO")
     # Calculate 1-year percent increase
     # Calculate start_value and current_value using full key
     start_value = sum(prices.iloc[0] * units for (symbol, platform, type_, owner), units in holdings.items() if symbol in price_data for prices in [price_data[symbol]])
@@ -226,6 +215,16 @@ def main() -> None:
     if config.get("record_history", True):
         record_snapshot(history_dir, holdings_df, net_worth, today_str)
     holdings_history, net_worth_history = load_history(history_dir)
+    net_worth_chart_path = generate_net_worth_chart(net_worth_history)
+
+    # Big-picture ratios and highlights (shared by the email and the report)
+    quote_types = fetch_quote_types(holdings_df["symbol"].unique().tolist(), os.path.join(history_dir, "quote_types.json"))
+    cards_carry_balance = bool(config.get("credit_cards_carry_balance", False))
+    metrics = compute_metrics(
+        holdings_df, non_stock_df, net_worth, credit_cards, properties,
+        prev_net_worth, prev_date, quote_types, cards_carry_balance,
+    )
+    sheet_url = config.get("google_sheet") if str(config.get("google_sheet", "")).startswith("https://") else None
 
     # Interactive report (attached to the email; opened in a browser)
     interactive_path = None
@@ -248,6 +247,8 @@ def main() -> None:
             net_worth_history=net_worth_history,
             platform_links=platform_links,
             accounts=accounts,
+            metrics=metrics,
+            sheet_url=sheet_url,
         )
         render_interactive_report(report_data, interactive_path)
         log(f"Interactive report written: file://{os.path.abspath(interactive_path)}", "INFO")
@@ -255,8 +256,8 @@ def main() -> None:
     summary_html = build_email_summary(
         total_current_value,
         total_projected_value,
-        type_combined_path,
-        platform_combined_path,
+        None,
+        None,
         percent_increase,
         projected_value_1yr,
         non_stock_df=non_stock_df,
@@ -271,20 +272,21 @@ def main() -> None:
         interactive_filename=os.path.basename(interactive_path) if interactive_path else None,
         links=platform_links,
         accounts=accounts,
+        metrics=metrics,
+        sheet_url=sheet_url,
+        net_worth_chart=net_worth_chart_path is not None,
     )
     recipients = config["email"]
     if isinstance(recipients, str):
         recipients = [recipients]
     inline_attachments = {
-        'symbol_pie': symbol_pie_path,
         'portfolio_chart': chart_path,
         'type_chart': type_chart_path,
-        'type_bar': type_bar_path,
         'platform_chart': platform_chart_path,
-        'platform_bar': platform_bar_path,
         'owner_chart': owner_line_path,
-        'owner_bar': owner_bar_path
     }
+    if net_worth_chart_path:
+        inline_attachments['net_worth_chart'] = net_worth_chart_path
     log("Sending email (or generating HTML download)", "INFO")
     send_email(
         None,  # No plain text summary
