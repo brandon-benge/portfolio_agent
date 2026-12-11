@@ -1,213 +1,257 @@
 # Project Setup Guide
 
-This guide will help you set up your own local environment for this project without exposing sensitive data.
+Follow the steps in order. Step 5 is the only place you choose between two options. Everything else applies to everyone.
+
+**Overview**
+
+1. Clone the repository
+2. Create a virtual environment
+3. Install dependencies
+4. Create `params.yaml` and set up Gmail
+5. Choose where your data lives: **Option A, Google Sheet (recommended)** *or* **Option B, local CSV files**
+6. Run it
+
+The [Reference](#reference) section at the end covers optional settings (home and mortgage, credit cards, provider links, history, custom config path). You don't need it to get running.
+
+> On a Mac, use `python3` (and `python3 -m pip`), not `python` or `pip`.
 
 ## 1. Clone the Repository
 
-```
+```sh
 git clone https://github.com/brandon-benge/portfolio_agent.git
 cd portfolio_agent
 ```
 
 ## 2. Create and Activate a Virtual Environment
 
-```
+```sh
 python3 -m venv venv
 source venv/bin/activate
 ```
 
 ## 3. Install Dependencies
 
-```
+```sh
 python3 -m pip install -r requirements.txt
 ```
 
-## 4. Keep Your Inputs in a Shared Google Sheet (recommended)
+## 4. Create `params.yaml` and Set Up Gmail
 
-All inputs (stocks, cash & fixed income, home and mortgage, provider links) can live in one Google Sheet that you and your family edit together. The program reads it with read-only access each time it runs.
+`params.yaml` holds your settings (email, retirement year, Gmail). You need it whichever option you pick in step 5. It's git-ignored, so it never leaves your computer.
 
-### 4a. Create the Sheet
+```sh
+cp params.example.yaml params.yaml
+```
 
-1. Make a starter file. If you already use the CSV files, pre-fill it from them:
+Open `params.yaml` and fill in your email address(es) and retirement year.
+
+### Store the Gmail app password in the macOS Keychain
+
+The report is sent through Gmail. The password goes in the Keychain. **Never put it in `params.yaml` or any other file.**
+
+1. **Create a Gmail app password:** go to https://myaccount.google.com/apppasswords (2-Step Verification must be on) and create one with any name, e.g. "portfolio agent". Google shows a 16-character password once.
+2. **Save it in the Keychain:**
+   ```sh
+   security add-generic-password -a <your-mac-username> -s gmail_email -w '<your-app-password>'
    ```
-   python3 sheet_inputs.py template portfolio-inputs.xlsx --from-config params.yaml
+   Replace `<your-mac-username>` with your Mac login name (run `whoami` if unsure) and `<your-app-password>` with the password from step 1.
+3. **Check it's stored** (this should print the password):
+   ```sh
+   security find-generic-password -a <your-mac-username> -s gmail_email -w
    ```
-   (or `python3 sheet_inputs.py template portfolio-inputs.xlsx` for example rows only).
-2. Upload it to Google Drive. Right-click it and choose **Open with > Google Sheets**, then **File > Save as Google Sheets**. Delete the uploaded .xlsx afterwards so there's only one copy.
-3. Tabs: **Stocks**, **Cash & Fixed Income**, **Home**, **Providers**, **Credit Cards** (plus a **Read Me**). Keep the tab names and header rows. Extra columns like *Notes* are fine.
-4. Share the Sheet with your family as **Editors**.
+4. **In `params.yaml`:**
+   ```yaml
+   use_gmail_smtp: true
+   gmail_email: youraddress@gmail.com
+   gmail_keychain_user: your-mac-username   # your Mac login name
+   gmail_keychain_service: gmail_email      # the -s name used above
+   ```
 
-### 4b. Give the program read-only access (one time)
+## 5. Choose Where Your Data Lives
 
-The program signs in as a Google *service account*, a robot account that can only see what you share with it. A personal Google login would need re-approving every 7 days for a personal script like this. A service account key doesn't.
+Pick **one**:
+
+| | Option A: Google Sheet (recommended) | Option B: Local CSV files |
+|---|---|---|
+| Where data lives | One Google Sheet you and your family edit | CSV files plus `params.yaml` on this computer |
+| Who can edit | Anyone you share the Sheet with | Only you, on this computer |
+| One-time setup | About 10 minutes | About 2 minutes |
+
+**How the program decides:** if `params.yaml` has a `google_sheet:` line, it reads the Sheet and ignores the CSV files. If not, it reads the CSV files. That one line is the only switch. In Option A the setup script adds it for you. To go back to CSV files, delete or comment out (`#`) that line.
+
+### Option A: Google Sheet (recommended)
+
+All inputs (stocks, cash and fixed income, home and mortgage, provider links, credit cards) live in one Google Sheet. The program only ever has read-only access to it.
+
+#### A1. Create the Sheet
+
+1. Make a starter file:
+   ```sh
+   python3 sheet_inputs.py template portfolio-inputs.xlsx
+   ```
+   If you already have CSV files from Option B, pre-fill it from them instead:
+   `python3 sheet_inputs.py template portfolio-inputs.xlsx --from-config params.yaml`
+2. Upload `portfolio-inputs.xlsx` to https://drive.google.com. Right-click it and choose **Open with > Google Sheets**, then **File > Save as Google Sheets**. Delete the uploaded .xlsx afterwards so there's only one copy.
+3. The Sheet has these tabs: **Stocks**, **Cash & Fixed Income**, **Home**, **Providers**, **Credit Cards** (plus **Read Me**). Fill in your data. Keep the tab names and header rows. Extra columns like *Notes* are fine.
+4. Optional: share it with your family as **Editors** (the **Share** button, top right).
+
+Skip A1 if you already have the Sheet.
+
+#### A2. Copy the Sheet's link
+
+Open the Sheet in your browser and copy the whole address from the address bar. It looks like this:
+
+```
+https://docs.google.com/spreadsheets/d/1a2B3c4D5e6F7g8H9i0JkLmNoPqRsTuVwXyZ/edit#gid=0
+                                       └──────────── the Sheet ID ────────┘
+```
+
+The **Sheet ID** is the long part between `/d/` and the next `/`. Wherever this guide shows `https://docs.google.com/spreadsheets/d/<id>/edit`, paste your whole copied link. Anything after the ID, such as `/edit#gid=0`, is fine to leave in.
+
+#### A3. Give the program read-only access (one time)
+
+The program signs in as a Google *service account*: a robot account that can only see files you share with it. (A personal Google login would need re-approving every 7 days for a personal script like this. A service-account key doesn't.)
 
 **Automatic (recommended):**
 
-1. Install the Google Cloud CLI, then open a new Terminal window:
+1. Install the Google Cloud CLI:
    ```sh
    brew install --cask google-cloud-sdk
    ```
-2. From the project folder, run (paste your Sheet's link):
+   It asks for confirmation: type `y` and press Return. It may also ask for your Mac password (nothing shows as you type; that's normal). When it finishes, **close Terminal and open a new window**, `cd` back to the project folder, and run `source venv/bin/activate` again.
+2. Run the setup script with the link from A2 (keep the quotes):
    ```sh
    ./setup_google.sh --sheet "https://docs.google.com/spreadsheets/d/<id>/edit"
    ```
-   It opens a browser for you to sign in to Google. Then it creates a project, enables the Sheets API, creates a read-only service account, saves its key to `~/.config/portfolio_agent/service-account.json` (readable only by you), and updates `params.yaml`. It's safe to re-run. Run `./setup_google.sh --help` for options.
-3. Share the Sheet with the email address the script prints (it ends in `iam.gserviceaccount.com`) as **Viewer**.
-4. Check it: `python3 sheet_inputs.py check params.yaml`
+   A browser opens for you to sign in to Google and click **Allow**. The script then creates a Google Cloud project, turns on the Sheets API, creates a read-only service account, saves its key to `~/.config/portfolio_agent/service-account.json` (readable only by you), and adds these two lines to `params.yaml`:
+   ```yaml
+   google_sheet: https://docs.google.com/spreadsheets/d/<id>/edit
+   google_service_account_file: ~/.config/portfolio_agent/service-account.json
+   ```
+   It's safe to run again. Run `./setup_google.sh --help` for options.
+3. At the end, the script prints an email address ending in `iam.gserviceaccount.com`. In the Sheet, click **Share**, paste that address, set it to **Viewer**, untick **Notify people**, and click **Share**.
+4. Check that it works:
+   ```sh
+   python3 sheet_inputs.py check params.yaml
+   ```
+   It lists what it read from each tab. If it says *permission denied*, step 3 hasn't been done yet.
 
-If this is your first Google Cloud project and the script says it couldn't create one, open https://console.cloud.google.com/ once to accept the terms, then run it again.
+If this is your first Google Cloud project and the script says it couldn't create one, open https://console.cloud.google.com/ once to accept the terms, then run the script again.
 
-**Manual (if you'd rather click through it):**
+<details>
+<summary><b>Manual alternative</b> (instead of steps 1–2 above, if you'd rather click through the Cloud Console)</summary>
 
 1. Go to https://console.cloud.google.com/ and create a project (e.g. "portfolio-agent").
 2. **APIs & Services > Library**: enable **Google Sheets API**.
 3. **IAM & Admin > Service Accounts > Create service account** (any name, no roles needed).
-4. Open it, go to **Keys > Add key > Create new key > JSON**. A .json file downloads.
+4. Open it, then **Keys > Add key > Create new key > JSON**. A .json file downloads.
 5. Move the key somewhere private, outside this project, and lock it down:
    ```sh
    mkdir -p ~/.config/portfolio_agent
    mv ~/Downloads/<downloaded-key>.json ~/.config/portfolio_agent/service-account.json
    chmod 600 ~/.config/portfolio_agent/service-account.json
    ```
-6. Share the Google Sheet with the service account's email as **Viewer**.
-7. In `params.yaml`:
+6. Add these two lines to `params.yaml`, using your link from A2:
    ```yaml
    google_sheet: https://docs.google.com/spreadsheets/d/<id>/edit
    google_service_account_file: ~/.config/portfolio_agent/service-account.json
    ```
-8. Check it: `python3 sheet_inputs.py check params.yaml`
+7. Continue with steps 3 and 4 above (share with the service account's email, then check). The email is shown on the service account's page in the Console.
+
+</details>
 
 Treat the key file like a password. Anyone who has it can read the Sheet. To revoke access, delete the key in the Cloud Console or unshare the Sheet.
 
 **Tips for editing the Sheet:** keep *Annual Growth %* formatted as a percentage (e.g. 4.50%). Change *Units* when you buy, sell or vest shares; each report records them, so changes show up over time.
 
-## 4-alt. Or Configure Local Data Files
+You're done with step 5. Go to [step 6](#6-run-it).
 
-- Copy the example files and fill in your own data:
+### Option B: Local CSV files
 
-```
-cp params.example.yaml params.yaml
-mkdir -p csv
-cp csv/stock-portfolio.example.csv csv/stock-portfolio.csv
-cp csv/stable-value-accounts.example.csv csv/stable-value-accounts.csv
-```
-- Edit `params.yaml` and the CSV files in the `csv/` directory with your own email, retirement year, and portfolio info.
+1. Copy the example CSV files:
+   ```sh
+   mkdir -p csv
+   cp csv/stock-portfolio.example.csv csv/stock-portfolio.csv
+   cp csv/stable-value-accounts.example.csv csv/stable-value-accounts.csv
+   ```
+2. Edit the two CSV files with your holdings and cash/fixed-income accounts.
+3. Make sure `params.yaml` has **no** `google_sheet:` line (the example has it commented out, which is fine).
+4. Optional: keep the CSV files somewhere else by adding their full paths to `params.yaml`:
+   ```yaml
+   stock_portfolio_csv: /full/path/to/your/stock-portfolio.csv
+   stable_value_accounts_csv: /full/path/to/your/stable-value-accounts.csv
+   ```
+   Without these lines, the program uses `csv/stock-portfolio.csv` and `csv/stable-value-accounts.csv`. Relative paths are relative to the project folder.
 
-## 4.1. Customizing Data File Locations
+In Option B, the home and mortgage, credit cards and provider links go in `params.yaml` (see [Reference](#reference)).
 
-You can now specify the full path to your portfolio CSV files in `params.yaml`. This allows you to keep your data files anywhere on your system, not just in the project directory.
+## 6. Run It
 
-Add or edit these keys in your `params.yaml`:
-
-```yaml
-stock_portfolio_csv: /full/path/to/your/stock-portfolio.csv
-stable_value_accounts_csv: /full/path/to/your/stable-value-accounts.csv
-```
-
-- If these keys are not set, the defaults are:
-  - `csv/stock-portfolio.csv`
-  - `csv/stable-value-accounts.csv`
-- You can use absolute or relative paths.
-- This applies to both running with `./run.sh` and calling `main.py` directly.
-
-## 4.2. Passing a Custom Config File
-
-You can also pass a custom config file to the workflow:
-
-```
-./run.sh /path/to/your/params.yaml
-```
-
-If no config file is provided, `params.yaml` in the project root is used by default.
-
-## 4.3. Net Worth (Home and Mortgage)
-
-With the Google Sheet, use the **Home** tab. Otherwise, add your home's estimated value and remaining mortgage balance to `params.yaml`:
-
-```yaml
-real_estate:
-  - name: Primary home
-    value: 500000
-    mortgage_balance: 300000
-    owner: Joint
-```
-
-Net worth = investments + cash/fixed income + home value − mortgage − credit card debt. Update the two numbers whenever you have a new estimate or statement. They appear at the top of the email and in the interactive report. The retirement projection still covers investments and cash only, not the home.
-
-## 4.3.1. Credit Card Debt
-
-With the Google Sheet, use the **Credit Cards** tab: *Card*, *Owner*, *Balance* (amount owed, as a positive number), and optionally *APR %* and *Link*. Without the Sheet, use `credit_cards:` in `params.yaml` (see `params.example.yaml`). Balances count against net worth. The email and interactive report show each card, its APR and estimated monthly interest (balance × APR ÷ 12), and each run records the total, so you can watch it go down.
-
-If your Sheet was created before this tab existed, add a tab named **Credit Cards** with the header row `Card | Owner | Balance | APR % | Link`. Without that tab, the program uses `credit_cards` from `params.yaml`, if any.
-
-## 4.4. Links to Your Providers
-
-With the Google Sheet, use the **Providers** tab. Otherwise, add each provider's website so you can click straight through to see the money:
-
-```yaml
-platform_links:
-  Fidelity: https://www.fidelity.com/
-  Vanguard: https://investor.vanguard.com/
-```
-
-- Names must match the `platform` column in your CSV files (case doesn't matter).
-- A `real_estate` entry can also have `url` (a home-value estimate page) and `mortgage_url` (your mortgage servicer).
-- The links appear in the email's "Your Accounts" list and in the tables, and in the interactive report's "Your accounts" section, which also shows how much is at each provider. Providers without a link are listed so you know what's missing.
-- Only `http://` and `https://` links are accepted. Use the address you'd type yourself, not one copied from an email.
-
-## 4.5. History and the Interactive Report
-
-- Each run saves a dated snapshot to `history/` (git-ignored): `holdings_history.csv` (units, price and value per holding) and `net_worth_history.csv`. Re-running on the same day replaces that day's snapshot. These files are your record of change over time, so back them up and don't delete them. Update the units in `stock-portfolio.csv` when you buy, sell or vest shares. The next report will show what changed.
-- The email includes an attachment, `portfolio_report_YYYY-MM-DD.html`. Open it in a web browser (desktop works best; on a phone, save it to Files and open it in Safari) to filter by owner, platform, type or symbol, hover over charts, sort tables, and compare any two past reports. A copy is also saved in `output/`.
-- To add past figures (for example, totals backfilled from older emailed reports), run `python3 history.py import past.csv`. It adds rows for dates not already recorded and never overwrites existing ones.
-- Settings: `record_history`, `history_dir`, `interactive_report`, `report_output_dir` (see `params.example.yaml`).
-
-## 5. Run the Project
-
-```
+```sh
 ./run.sh
 ```
 
+It installs anything missing, builds the report and emails it.
 
-## 6. Set Up Gmail SMTP Password in macOS Keychain
+---
 
-To securely send email via Gmail SMTP, you must store your Gmail app password in the macOS Keychain. **Never put your password in `params.yaml` or any file.**
+## Reference
 
-### Steps:
+Optional settings. Each one says where it goes for Option A (Sheet) and Option B (CSV).
 
-1. **Generate an app password for Gmail:**
-   - Go to https://myaccount.google.com/security
-   - Under "Signing in to Google," select "App passwords" (you may need to enable 2-Step Verification first).
-   - Generate a new app password for "Mail" and "Mac" (or any name you choose).
+**Sheet tabs win:** with Option A, the Sheet's tabs are used and the matching `params.yaml` settings are ignored. The exceptions: an empty **Home** or **Providers** tab, or a missing **Credit Cards** tab, falls back to `params.yaml`. (An empty Credit Cards tab means no card debt.)
 
-2. **Add your Gmail app password to the Keychain:**
-   - Open Terminal and run:
-     ```sh
-     security add-generic-password -a <your-mac-username> -s gmail_email -w '<your-app-password>'
-     ```
-   - Replace `<your-mac-username>` with your Mac login name (e.g., `brandonbenge`).
-   - Replace `<your-app-password>` with the password you generated in step 1.
+### Net worth: home and mortgage
 
-3. **Verify the password is stored:**
-   - Run:
-     ```sh
-     security find-generic-password -a <your-mac-username> -s gmail_email -w
-     ```
-   - This should print your app password.
+- **Option A:** the **Home** tab.
+- **Option B:** in `params.yaml`:
+  ```yaml
+  real_estate:
+    - name: Primary home
+      value: 500000
+      mortgage_balance: 300000
+      owner: Joint
+  ```
 
-4. **Your `params.yaml` should have:**
-   ```yaml
-   use_gmail_smtp: true
-   gmail_email: youraddress@gmail.com
-   gmail_keychain_user: your-mac-username   # Your Mac login name
-   gmail_keychain_service: gmail_email      # The service name you used in the keychain command (should be 'gmail_email')
-   ```
+Net worth = investments + cash/fixed income + home value − mortgage − credit card debt. Update the numbers whenever you have a new estimate or statement. They appear at the top of the email and in the interactive report. The retirement projection covers investments and cash only, not the home.
 
-**Never put your password in `params.yaml`.**
+### Credit card debt
 
-The application will automatically fetch the password from your keychain using your username and service name when sending email via Gmail SMTP.
+- **Option A:** the **Credit Cards** tab: *Card*, *Owner*, *Balance* (amount owed, as a positive number), and optionally *APR %* and *Link*. If your Sheet was made before this tab existed, add a tab named **Credit Cards** with the header row `Card | Owner | Balance | APR % | Link`.
+- **Option B:** `credit_cards:` in `params.yaml` (see `params.example.yaml`).
+
+Balances count against net worth. The email and interactive report show each card, its APR and estimated monthly interest (balance × APR ÷ 12). Each run records the total, so you can watch it go down.
+
+### Links to your providers
+
+- **Option A:** the **Providers** tab.
+- **Option B:** in `params.yaml`:
+  ```yaml
+  platform_links:
+    Fidelity: https://www.fidelity.com/
+    Vanguard: https://investor.vanguard.com/
+  ```
+
+Provider names must match the *platform* in your holdings (case doesn't matter). A home entry can also have a `url` (a home-value estimate page) and a `mortgage_url` (your mortgage servicer). Links appear in the email's "Your Accounts" list and tables, and in the interactive report. Providers without a link are still listed, so you can see what's missing. Only `http://` and `https://` links are accepted. Use the address you'd type yourself, not one copied from an email.
+
+### History and the interactive report
+
+Both options work the same way here.
+
+- Each run saves a dated snapshot to `history/` (git-ignored): `holdings_history.csv` (units, price and value per holding) and `net_worth_history.csv`. Re-running on the same day replaces that day's snapshot. These files are your record of change over time, so back them up and don't delete them.
+- The email includes an attachment, `portfolio_report_YYYY-MM-DD.html`. Open it in a web browser (desktop works best; on a phone, save it to Files and open it in Safari). You can filter by owner, platform, type or symbol, hover over charts, sort tables, and compare any two past reports. A copy is also saved in `output/`.
+- To add past figures (for example, totals backfilled from older emailed reports), run `python3 history.py import past.csv`. It adds rows for dates not already recorded and never overwrites existing ones.
+- Settings: `record_history`, `history_dir`, `interactive_report`, `report_output_dir` (see `params.example.yaml`).
+
+### Using a different config file
+
+```sh
+./run.sh /path/to/your/params.yaml
+```
+
+Without an argument, `params.yaml` in the project folder is used. The setup script takes `--config /path/to/your/params.yaml` too.
 
 ## Notes
-- The files `params.yaml` and all files in the `csv/` directory are in `.gitignore` and will not be tracked by git.
-- Do not share your customized `params.yaml` or any CSV files in the `csv/` directory.
-- For email functionality, you may need to configure SMTP settings in your code or use a mock for local testing.
+
+- `params.yaml`, `csv/*`, `history/` and `output/` are git-ignored and stay on your computer. Don't share them.
+- The service-account key lives outside the project, in `~/.config/portfolio_agent/`, and never goes in the repository.
