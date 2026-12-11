@@ -495,7 +495,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if data["stable"] is not None:
         print("\nCash & fixed income:\n", data["stable"].to_string(index=False))
     print("\nHome:", data["real_estate"])
-    print("\nProviders:", data["platform_links"])
+    print("\nProvider links:", data["platform_links"] or "none found. Add a column headed 'Link' on the Stocks and "
+          "Cash & Fixed Income tabs, with each provider's website on one of its rows.")
     print("\nCredit cards:", data["credit_cards"])
     return 0
 
