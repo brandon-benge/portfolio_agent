@@ -28,7 +28,7 @@ HOLDINGS_FILE = "holdings_history.csv"
 NET_WORTH_FILE = "net_worth_history.csv"
 NET_WORTH_COLUMNS = [
     "date", "investments", "stable_value", "home_value", "mortgage_balance",
-    "home_equity", "total_assets", "total_liabilities", "net_worth",
+    "home_equity", "credit_card_debt", "total_assets", "total_liabilities", "net_worth",
 ]
 
 
@@ -75,6 +75,11 @@ def load_history(history_dir: str) -> Tuple[pd.DataFrame, pd.DataFrame]:
     holdings_path, net_worth_path = _paths(history_dir)
     holdings = pd.read_csv(holdings_path, dtype={"date": str}) if os.path.exists(holdings_path) else pd.DataFrame(columns=["date"] + HOLDING_KEY + ["units", "price", "value"])
     net_worth = pd.read_csv(net_worth_path, dtype={"date": str}) if os.path.exists(net_worth_path) else pd.DataFrame(columns=NET_WORTH_COLUMNS)
+    # Snapshots saved before a column existed (e.g. credit_card_debt) count it as 0.
+    for col in NET_WORTH_COLUMNS[1:]:
+        if col not in net_worth.columns:
+            net_worth[col] = 0.0
+        net_worth[col] = pd.to_numeric(net_worth[col], errors="coerce").fillna(0.0)
     return holdings, net_worth
 
 

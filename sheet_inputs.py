@@ -11,6 +11,7 @@ other tabs are ignored):
   Cash & Fixed Income  Account | Type | Owner | Current Value | Annual Growth %
   Home                 Property | Owner | Estimated Value | Mortgage Balance | Value Link | Mortgage Link
   Providers            Provider | Website
+  Credit Cards         Card | Owner | Balance | APR % | Link
 
 params.yaml:
 
@@ -40,6 +41,7 @@ STOCKS = "Stocks"
 CASH = "Cash & Fixed Income"
 HOME = "Home"
 PROVIDERS = "Providers"
+CREDIT = "Credit Cards"
 README = "Read Me"
 
 # internal column -> (header shown in the workbook, other accepted headers)
@@ -70,12 +72,20 @@ COLUMNS = {
         ("platform", "Provider", ["platform", "name"]),
         ("url", "Website", ["url", "link", "login"]),
     ],
+    CREDIT: [
+        ("name", "Card", ["name", "account", "credit card"]),
+        ("owner", "Owner", []),
+        ("balance", "Balance", ["amount owed", "owed", "current balance"]),
+        ("apr", "APR %", ["apr", "interest rate", "rate"]),
+        ("url", "Link", ["website", "url", "login"]),
+    ],
 }
 REQUIRED = {
     STOCKS: ["symbol", "platform", "units", "type", "owner"],
     CASH: ["platform", "current_value"],
     HOME: ["value", "mortgage_balance"],
     PROVIDERS: ["platform", "url"],
+    CREDIT: ["name", "balance"],
 }
 TYPE_CHOICES = ["ETF", "Stock", "IRA", "Roth-IRA"]
 
@@ -257,9 +267,27 @@ def parse_tables(sheets: Dict[str, pd.DataFrame], path: str) -> Dict[str, Any]:
         prov = _standardize(prov_raw, PROVIDERS, path).dropna(subset=["platform", "url"])
         links = {str(r["platform"]): str(r["url"]) for _, r in prov.iterrows()}
 
+    credit_cards = None  # None = no tab, so params.yaml credit_cards still apply
+    credit_raw = _find_sheet(sheets, CREDIT)
+    if credit_raw is not None:
+        cc = _standardize(credit_raw, CREDIT, path)
+        cc["balance"] = _to_number(cc["balance"], CREDIT, "Balance")
+        cc = cc.dropna(subset=["name", "balance"])
+        credit_cards = []
+        for _, r in cc.iterrows():
+            credit_cards.append({
+                "name": r["name"],
+                "owner": r.get("owner") if pd.notna(r.get("owner")) else None,
+                "balance": float(r["balance"]),
+                "apr": r.get("apr") if pd.notna(r.get("apr")) else None,
+                "url": r.get("url") if pd.notna(r.get("url")) else None,
+            })
+
     log(f"Loaded {path}: {len(stocks)} stock rows, {0 if stable is None else len(stable)} cash rows, "
-        f"{len(real_estate)} properties, {len(links)} provider links", "INFO")
-    return {"stocks": stocks.reset_index(drop=True), "stable": stable, "real_estate": real_estate, "platform_links": links}
+        f"{len(real_estate)} properties, {len(links)} provider links, "
+        f"{0 if credit_cards is None else len(credit_cards)} credit cards", "INFO")
+    return {"stocks": stocks.reset_index(drop=True), "stable": stable, "real_estate": real_estate,
+            "platform_links": links, "credit_cards": credit_cards}
 
 
 # ---------------------------------------------------------------------------
@@ -272,6 +300,7 @@ def write_workbook(
     stable: Optional[pd.DataFrame] = None,
     real_estate: Optional[List[Dict[str, Any]]] = None,
     platform_links: Optional[Dict[str, str]] = None,
+    credit_cards: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     """
     Write a formatted .xlsx with the expected tabs, to upload to Google Drive
@@ -342,6 +371,14 @@ def write_workbook(
            for p in real_estate],
           [20, 12, 18, 18, 40, 40, 30], {"C": money, "D": money})
 
+    if credit_cards is None:
+        credit_cards = [{"name": "Example Visa", "owner": "Owner1", "balance": 0, "apr": 0.2499}]
+    from net_worth import apr_to_fraction
+    sheet(CREDIT, ["Card", "Owner", "Balance", "APR %", "Link", "Notes"],
+          [[c.get("name"), c.get("owner"), float(c.get("balance", 0) or 0), apr_to_fraction(c.get("apr")), c.get("url"), None]
+           for c in credit_cards],
+          [22, 14, 16, 12, 40, 30], {"C": money, "D": "0.00%"})
+
     sheet(PROVIDERS, ["Provider", "Website", "Notes"],
           [[p, link_lookup.get(p.strip().lower()), None] for p in providers], [22, 50, 30])
 
@@ -358,6 +395,7 @@ def write_workbook(
         ("Cash & Fixed Income: savings, CDs, etc. Update Current Value before each run. Annual Growth % is used for the retirement projection.", False),
         ("Home: estimated value and remaining mortgage. Update them when you get a new estimate or statement. Links are optional.", False),
         ("Providers: each provider's website. These become clickable links in the email and the interactive report.", False),
+        ("Credit Cards: current balance owed on each card (as a positive number). It counts against net worth. APR % and Link are optional.", False),
         ("", False),
         ("Extra columns (like Notes), blank rows and extra tabs are ignored.", False),
     ]
@@ -388,9 +426,10 @@ def _load_from_config(config_path: str) -> Dict[str, Any]:
     from net_worth import load_real_estate
     real_estate = load_real_estate(config)
     links = config.get("platform_links") or {}
+    cards = config.get("credit_cards") or None
     print(f"Read {stock_csv if stocks is not None else 'no stock CSV'}, {stable_csv if stable is not None else 'no stable-value CSV'}, "
           f"{len(real_estate)} properties and {len(links)} links from {config_path}")
-    return {"stocks": stocks, "stable": stable, "real_estate": real_estate, "platform_links": links}
+    return {"stocks": stocks, "stable": stable, "real_estate": real_estate, "platform_links": links, "credit_cards": cards}
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -430,6 +469,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("\nCash & fixed income:\n", data["stable"].to_string(index=False))
     print("\nHome:", data["real_estate"])
     print("\nProviders:", data["platform_links"])
+    print("\nCredit cards:", data["credit_cards"])
     return 0
 
 

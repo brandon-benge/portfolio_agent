@@ -39,6 +39,16 @@ real_estate:
     mortgage_balance: 300000  # remaining principal on the mortgage
     owner: Joint
 
+# --- Credit card debt (if you don't use the Google Sheet) -------------------
+# Current balance owed on each card, as a positive number. It counts against
+# net worth. apr (percent) and url are optional.
+# credit_cards:
+#   - name: Example Visa
+#     owner: Owner1
+#     balance: 1500
+#     apr: 24.99
+#     url: https://www.example.com/login
+
 # --- Change over time ------------------------------------------------------
 # Every run saves a dated snapshot of units held and the net-worth breakdown
 # here (re-running on the same day replaces that day's snapshot).

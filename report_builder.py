@@ -89,8 +89,10 @@ def build_net_worth_html(
     previous_date: Optional[str],
     previous_net_worth: Optional[Dict],
     interactive_filename: Optional[str],
+    credit_cards: Optional[List[Dict]] = None,
 ) -> str:
     """Net-worth headline and breakdown table for the top of the email."""
+    credit_cards = credit_cards or []
     prev = previous_net_worth or {}
     has_prev = previous_date is not None and bool(prev)
     headline = f"<h2 style='margin-bottom:0.2em;'>Net Worth: ${net_worth['net_worth']:,.0f}</h2>"
@@ -104,6 +106,7 @@ def build_net_worth_html(
         ("Cash &amp; fixed income", "stable_value", 1),
         ("Home value" + (f" ({len(properties)} properties)" if len(properties) > 1 else ""), "home_value", 1),
         ("Mortgage", "mortgage_balance", -1),
+        ("Credit card debt", "credit_card_debt", -1),
     ]
     change_th = f"<th style='{TH}'>Effect on net worth since {previous_date}</th>" if has_prev else ""
     if len(properties) == 1:
@@ -116,6 +119,8 @@ def build_net_worth_html(
     for label, key, sign in rows:
         value = net_worth.get(key, 0.0)
         if key in ("home_value", "mortgage_balance") and not properties:
+            continue
+        if key == "credit_card_debt" and not credit_cards and not float(prev.get(key, 0) or 0):
             continue
         shown = f"-${value:,.0f}" if sign < 0 and value else f"${value:,.0f}"
         change_td = ""
@@ -133,7 +138,9 @@ def build_net_worth_html(
     if properties:
         equity = net_worth.get("home_equity", 0.0)
         ltv = net_worth["mortgage_balance"] / net_worth["home_value"] * 100 if net_worth.get("home_value") else 0
-        html += f"<div style='color:#aaa;margin-top:6px;'>Home equity: ${equity:,.0f} (loan-to-value {ltv:.0f}%). Home value and mortgage are as entered in params.yaml.</div>"
+        html += f"<div style='color:#aaa;margin-top:6px;'>Home equity: ${equity:,.0f} (loan-to-value {ltv:.0f}%). Home value and mortgage are as entered (Google Sheet or params.yaml).</div>"
+    if credit_cards:
+        html += build_credit_cards_html(credit_cards)
     if interactive_filename:
         html += (
             "<div style='margin:1em 0 1.5em;padding:10px 12px;border:1px solid #557;border-radius:8px;background:#1a1d2b;color:#dde;'>"
@@ -145,10 +152,40 @@ def build_net_worth_html(
     return html
 
 
+def build_credit_cards_html(credit_cards: List[Dict]) -> str:
+    """Small table of credit card balances, APRs and estimated monthly interest."""
+    total = sum(c["balance"] for c in credit_cards)
+    interest = sum(c["monthly_interest"] or 0 for c in credit_cards)
+    rows = ""
+    for c in sorted(credit_cards, key=lambda c: -c["balance"]):
+        apr = f"{c['apr'] * 100:.2f}%" if c.get("apr") is not None else ""
+        mi = f"${c['monthly_interest']:,.0f}" if c.get("monthly_interest") else ""
+        rows += (
+            f"<tr><td style='{TD}'>{html_link(c['name'], c.get('url'))}</td><td style='{TD}'>{html_link(c.get('owner') or '', None)}</td>"
+            f"<td style='{TD_NUM}'>${c['balance']:,.0f}</td><td style='{TD_NUM}'>{apr}</td><td style='{TD_NUM}'>{mi}</td></tr>"
+        )
+    rows += (
+        f"<tr><td style='{TD}'><b>Total</b></td><td style='{TD}'></td><td style='{TD_NUM}'><b>${total:,.0f}</b></td>"
+        f"<td style='{TD_NUM}'></td><td style='{TD_NUM}'><b>{f'${interest:,.0f}' if interest else ''}</b></td></tr>"
+    )
+    note = ""
+    if interest:
+        note = (f"<div style='color:#aaa;margin-top:4px;'>Estimated interest if these balances carry over: about ${interest:,.0f} a month "
+                "(balance × APR ÷ 12). Balances paid in full each month don't accrue interest.</div>")
+    return f"""
+    <h3 style='margin-bottom:0.3em;'>Credit Cards</h3>
+    <table cellpadding="6" cellspacing="0" style="{TABLE}">
+        <tr><th style='{TH}'>Card</th><th style='{TH}'>Owner</th><th style='{TH}'>Balance</th><th style='{TH}'>APR</th><th style='{TH}'>Est. monthly interest</th></tr>
+        {rows}
+    </table>{note}
+    """
+
+
 def build_accounts_html(
     platforms: List[str],
     links: Dict[str, str],
     properties: List[Dict],
+    credit_cards: Optional[List[Dict]] = None,
 ) -> str:
     """A row of links to every provider holding money, for quick access."""
     items = []
@@ -159,6 +196,9 @@ def build_accounts_html(
             items.append(html_link(name, url))
         else:
             missing.append(name)
+    for c in credit_cards or []:
+        if c.get("url"):
+            items.append(html_link(c["name"], c["url"]))
     for p in properties:
         if p.get("mortgage_url"):
             items.append(html_link(f"{p['name']} mortgage", p["mortgage_url"]))
@@ -218,6 +258,7 @@ def build_html_summary(
     changes_df: Optional[pd.DataFrame] = None,
     interactive_filename: Optional[str] = None,
     links: Optional[Dict[str, str]] = None,
+    credit_cards: Optional[List[Dict]] = None,
 ) -> str:
     """Build the HTML summary for the email report.
 
@@ -241,13 +282,13 @@ def build_html_summary(
 
     html = ""
     if net_worth is not None:
-        html += build_net_worth_html(net_worth, properties or [], previous_date, previous_net_worth, interactive_filename)
+        html += build_net_worth_html(net_worth, properties or [], previous_date, previous_net_worth, interactive_filename, credit_cards)
     platforms: List[str] = []
     for frame in (holdings_df, non_stock_df):
         if frame is not None and not frame.empty and "platform" in frame.columns:
             platforms += [str(p) for p in frame["platform"].dropna().unique()]
     platforms = sorted(set(platforms), key=str.lower)
-    html += build_accounts_html(platforms, links or {}, properties or [])
+    html += build_accounts_html(platforms, links or {}, properties or [], credit_cards)
     if previous_date is not None:
         html += build_changes_html(previous_date, changes_df, links=links)
     html += summary_block + f"""
@@ -359,7 +400,7 @@ def build_email_summary(
 ) -> str:
     """Build the email HTML. `extra` is passed through to build_html_summary
     (holdings_df, net_worth, properties, previous_date, previous_net_worth,
-    changes_df, interactive_filename, links)."""
+    changes_df, interactive_filename, links, credit_cards)."""
     min_val = min(projected_value, projected_value_1yr)
     max_val = max(projected_value, projected_value_1yr)
     retirement_year = None

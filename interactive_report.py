@@ -55,6 +55,7 @@ def build_report_data(
     holdings_history: pd.DataFrame,
     net_worth_history: pd.DataFrame,
     platform_links: Optional[Dict[str, str]] = None,
+    credit_cards: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     holdings = holdings_df.copy()
     if previous_holdings is not None and not previous_holdings.empty:
@@ -94,6 +95,7 @@ def build_report_data(
         "stable": stable,
         "properties": properties,
         "links": platform_links or {},
+        "credit_cards": credit_cards or [],
         "history": {
             "net_worth": _records(net_worth_history, list(net_worth_history.columns)),
             "holdings": _records(holdings_history, ["date", "symbol", "platform", "type", "owner", "units", "value"]),

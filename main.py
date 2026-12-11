@@ -10,7 +10,7 @@ from chart_generator import generate_growth_chart, generate_type_chart, generate
 from report_builder import build_email_summary
 from email_utils import send_email
 from logging_utils import log
-from net_worth import load_real_estate, build_net_worth
+from net_worth import load_real_estate, load_credit_cards, build_net_worth
 from links import load_platform_links
 from history import record_snapshot, previous_snapshot, unit_changes, load_history
 from interactive_report import build_report_data, render_interactive_report
@@ -92,6 +92,8 @@ def load_inputs() -> dict:
             config["real_estate"] = data["real_estate"]
         if data["platform_links"]:
             config["platform_links"] = data["platform_links"]
+        if data.get("credit_cards") is not None:
+            config["credit_cards"] = data["credit_cards"]
         return {"stocks": data["stocks"], "stable": data["stable"], "source": "the Google Sheet"}
 
     validate_csv_inputs()
@@ -210,7 +212,8 @@ def main() -> None:
     # Net worth: investments + cash/fixed income + home value - mortgage
     properties = load_real_estate(config)
     platform_links = load_platform_links(config)
-    net_worth = build_net_worth(current_value, non_stock_current, properties)
+    credit_cards = load_credit_cards(config)
+    net_worth = build_net_worth(current_value, non_stock_current, properties, credit_cards)
     log(f"Net worth: {net_worth['net_worth']:,.2f}", "INFO")
 
     # History: compare with the last recorded run, then record today's snapshot
@@ -234,6 +237,7 @@ def main() -> None:
             price_data=price_data,
             stable_df=non_stock_df,
             properties=properties,
+            credit_cards=credit_cards,
             net_worth=net_worth,
             previous_date=prev_date,
             previous_holdings=prev_holdings,
@@ -257,6 +261,7 @@ def main() -> None:
         holdings_df=holdings_df,
         net_worth=net_worth,
         properties=properties,
+        credit_cards=credit_cards,
         previous_date=prev_date,
         previous_net_worth=prev_net_worth,
         changes_df=changes_df,

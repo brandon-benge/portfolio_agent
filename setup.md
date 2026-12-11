@@ -34,7 +34,7 @@ All inputs (stocks, cash & fixed income, home and mortgage, provider links) can 
    ```
    (or `python sheet_inputs.py template portfolio-inputs.xlsx` for example rows only).
 2. Upload it to Google Drive. Right-click it and choose **Open with > Google Sheets**, then **File > Save as Google Sheets**. Delete the uploaded .xlsx afterwards so there's only one copy.
-3. Tabs: **Stocks**, **Cash & Fixed Income**, **Home**, **Providers** (plus a **Read Me**). Keep the tab names and header rows. Extra columns like *Notes* are fine.
+3. Tabs: **Stocks**, **Cash & Fixed Income**, **Home**, **Providers**, **Credit Cards** (plus a **Read Me**). Keep the tab names and header rows. Extra columns like *Notes* are fine.
 4. Share the Sheet with your family as **Editors**.
 
 ### 4b. Give the program read-only access (one time)
@@ -132,7 +132,13 @@ real_estate:
     owner: Joint
 ```
 
-Net worth = investments + cash/fixed income + home value − mortgage. Update the two numbers whenever you have a new estimate or statement. They appear at the top of the email and in the interactive report. The retirement projection still covers investments and cash only, not the home.
+Net worth = investments + cash/fixed income + home value − mortgage − credit card debt. Update the two numbers whenever you have a new estimate or statement. They appear at the top of the email and in the interactive report. The retirement projection still covers investments and cash only, not the home.
+
+## 4.3.1. Credit Card Debt
+
+With the Google Sheet, use the **Credit Cards** tab: *Card*, *Owner*, *Balance* (amount owed, as a positive number), and optionally *APR %* and *Link*. Without the Sheet, use `credit_cards:` in `params.yaml` (see `params.example.yaml`). Balances count against net worth. The email and interactive report show each card, its APR and estimated monthly interest (balance × APR ÷ 12), and each run records the total, so you can watch it go down.
+
+If your Sheet was created before this tab existed, add a tab named **Credit Cards** with the header row `Card | Owner | Balance | APR % | Link`. Without that tab, the program uses `credit_cards` from `params.yaml`, if any.
 
 ## 4.4. Links to Your Providers
 

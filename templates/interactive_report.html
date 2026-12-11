@@ -111,6 +111,7 @@
     <a href="#overtime">Change over time</a>
     <a href="#cash">Cash &amp; fixed income</a>
     <a href="#home">Home</a>
+    <a href="#credit">Credit cards</a>
   </nav>
 
   <section id="networth" aria-labelledby="h-nw">
@@ -175,6 +176,13 @@
     <div class="table-wrap"><table id="home-table"></table></div>
   </section>
 
+  <section id="credit" aria-labelledby="h-credit">
+    <h2 id="h-credit">Credit cards</h2>
+    <div class="sub">Balances owed, entered in the Credit Cards tab. They count against net worth.</div>
+    <div class="table-wrap"><table id="credit-table"></table></div>
+    <div class="caveat" id="credit-note"></div>
+  </section>
+
   <footer id="footer"></footer>
 </main>
 
@@ -221,8 +229,9 @@
     return a;
   }
   function colorVar(i) { return "var(" + SLOTS[i % SLOTS.length] + ")"; }
-  function deltaSpan(v, f) {
-    var s = el("span", { class: v > 0 ? "delta-up" : v < 0 ? "delta-down" : "" }, (v > 0 ? "▲ " : v < 0 ? "▼ " : "") + signed(v, f));
+  function deltaSpan(v, f, debt) {
+    var good = debt ? v < 0 : v > 0, bad = debt ? v > 0 : v < 0;
+    var s = el("span", { class: good ? "delta-up" : bad ? "delta-down" : "" }, (v > 0 ? "▲ " : v < 0 ? "▼ " : "") + signed(v, f));
     return s;
   }
 
@@ -435,12 +444,12 @@
     deltaEl.textContent = "First recorded report. Changes will appear after the next run.";
   }
   var tiles = document.getElementById("nw-tiles");
-  function tile(label, value, note, prevValue) {
+  function tile(label, value, note, prevValue, debt) {
     var t = el("div", { class: "tile" });
     t.appendChild(el("div", { class: "label" }, label));
-    t.appendChild(el("div", { class: "value" }, usd0.format(value)));
+    t.appendChild(el("div", { class: "value" }, usd0.format(value) + (debt ? " owed" : "")));
     var n = el("div", { class: "note" });
-    if (prevValue != null) { n.appendChild(deltaSpan(value - prevValue, usd0)); n.appendChild(document.createTextNode(" since last")); if (note) n.appendChild(document.createTextNode(" · " + note)); }
+    if (prevValue != null) { n.appendChild(deltaSpan(value - prevValue, usd0, debt)); n.appendChild(document.createTextNode(" since last")); if (note) n.appendChild(document.createTextNode(" · " + note)); }
     else if (note) n.textContent = note;
     t.appendChild(n);
     tiles.appendChild(t);
@@ -449,6 +458,11 @@
   tile("Investments", NW.investments, "stocks & funds, all accounts", P ? P.investments : null);
   tile("Cash & fixed income", NW.stable_value, "savings, CDs, etc.", P ? P.stable_value : null);
   tile("Home equity", NW.home_equity, NW.home_value ? usdC.format(NW.home_value) + " value − " + usdC.format(NW.mortgage_balance) + " mortgage" : "no home entered", P ? P.home_equity : null);
+  var CC = D.credit_cards || [], ccDebt = NW.credit_card_debt || 0;
+  if (CC.length || ccDebt || (P && P.credit_card_debt)) {
+    var ccInterest = CC.reduce(function (a, c) { return a + (c.monthly_interest || 0); }, 0);
+    tile("Credit cards", ccDebt, CC.length + " card" + (CC.length === 1 ? "" : "s") + (ccInterest ? " · ~" + usd0.format(ccInterest) + "/mo interest" : ""), P ? (P.credit_card_debt || 0) : null, true);
+  }
 
   (function compositionBars() {
     var assets = [
@@ -456,7 +470,7 @@
       { name: "Cash & fixed income", v: NW.stable_value, color: colorVar(2) },
       { name: "Home value", v: NW.home_value, color: colorVar(1) }
     ].filter(function (a) { return a.v > 0; });
-    var liabilities = [{ name: "Mortgage", v: NW.mortgage_balance, color: colorVar(6) }].filter(function (a) { return a.v > 0; });
+    var liabilities = [{ name: "Mortgage", v: NW.mortgage_balance, color: colorVar(6) }, { name: "Credit cards", v: NW.credit_card_debt || 0, color: colorVar(7) }].filter(function (a) { return a.v > 0; });
     var maxTotal = Math.max(NW.total_assets, NW.total_liabilities) || 1;
     var legendItems = assets.concat(liabilities).map(function (a) { return { name: a.name, color: a.color, extra: usdC.format(a.v) }; });
     var leg = document.getElementById("nw-legend");
@@ -507,6 +521,9 @@
     D.holdings.forEach(function (h) { add(h.platform, h.value, "investments"); });
     D.stable.forEach(function (c) { add(c.platform, c.value, "cash"); });
     var cards = Object.keys(byPlat).map(function (k) { return byPlat[k]; }).sort(function (a, b) { return b.value - a.value; });
+    (D.credit_cards || []).forEach(function (c) {
+      cards.push({ name: c.name, value: -c.balance, url: c.url || null, note: "credit card owed" + (c.url ? "" : " · no link set") });
+    });
     D.properties.forEach(function (p) {
       if (p.mortgage_url || p.mortgage_balance) cards.push({ name: p.name + " mortgage", value: -p.mortgage_balance, url: p.mortgage_url, note: "owed" });
       if (p.url) cards.push({ name: p.name + " value estimate", value: p.value, url: p.url, note: "estimated value" });
@@ -647,6 +664,7 @@
       { key: "home_equity", name: "Home equity", color: colorVar(2) },
       { key: "stable_value", name: "Cash & fixed income", color: colorVar(3) }
     ];
+    if (NH.some(function (r) { return +r.credit_card_debt > 0; })) defs.push({ key: "credit_card_debt", name: "Credit card debt", color: colorVar(7) });
     var nwSeries = defs.map(function (d) { return { name: d.name, color: d.color, pts: NH.map(function (r) { return [parseDate(r.date), +r[d.key]]; }) }; });
     renderLegend(leg, nwSeries.map(function (s) { return { name: s.name, color: s.color }; }), "line");
 
@@ -683,6 +701,10 @@
       cmpSummary.appendChild(deltaSpan(nb.investments - na.investments, usd0));
       cmpSummary.appendChild(document.createTextNode(" · home equity "));
       cmpSummary.appendChild(deltaSpan(nb.home_equity - na.home_equity, usd0));
+      if ((+nb.credit_card_debt || 0) || (+na.credit_card_debt || 0)) {
+        cmpSummary.appendChild(document.createTextNode(" · credit card debt "));
+        cmpSummary.appendChild(deltaSpan((+nb.credit_card_debt || 0) - (+na.credit_card_debt || 0), usd0, true));
+      }
       var m = {};
       HH.forEach(function (r) {
         if (r.date !== a && r.date !== b) return;
@@ -727,7 +749,7 @@
       ], cash, { sortKey: "value", footer: { platform: "Total", value: usd0.format(tot) } });
     }
     var homes = D.properties, ht = document.getElementById("home-table");
-    if (!homes.length) { ht.replaceWith(el("div", { class: "empty" }, "No home entered. Add a real_estate entry to params.yaml.")); }
+    if (!homes.length) { ht.replaceWith(el("div", { class: "empty" }, "No home entered. Add it in the Sheet's Home tab (or real_estate in params.yaml).")); }
     else {
       renderTable(ht, [
         { key: "name", label: "Property", render: function (r) { return linkTo(r.name, r.url); } }, { key: "owner", label: "Owner" },
@@ -737,9 +759,23 @@
         { key: "ltv", label: "Loan-to-value", num: true, sortValue: function (r) { return r.value ? r.mortgage_balance / r.value : null; }, render: function (r) { return r.value ? (r.mortgage_balance / r.value * 100).toFixed(0) + "%" : ""; } }
       ], homes, { sortKey: "value" });
     }
+    var cct = document.getElementById("credit-table"), cc = D.credit_cards || [];
+    if (!cc.length) { cct.replaceWith(el("div", { class: "empty" }, "No credit cards entered. Add them in the Sheet's Credit Cards tab (or credit_cards in params.yaml).")); }
+    else {
+      var ccTot = cc.reduce(function (a, c) { return a + c.balance; }, 0);
+      var ccInt = cc.reduce(function (a, c) { return a + (c.monthly_interest || 0); }, 0);
+      renderTable(cct, [
+        { key: "name", label: "Card", render: function (r) { return linkTo(r.name, r.url); } }, { key: "owner", label: "Owner" },
+        { key: "balance", label: "Balance", num: true, render: function (r) { return usd0.format(r.balance); } },
+        { key: "apr", label: "APR", num: true, render: function (r) { return r.apr == null ? "" : (r.apr * 100).toFixed(2) + "%"; } },
+        { key: "monthly_interest", label: "Est. monthly interest", num: true, render: function (r) { return r.monthly_interest ? usd0.format(r.monthly_interest) : ""; } },
+        { key: "share", label: "% of card debt", num: true, sortValue: function (r) { return r.balance; }, render: function (r) { return ccTot ? (r.balance / ccTot * 100).toFixed(0) + "%" : ""; } }
+      ], cc, { sortKey: "balance", footer: { name: "Total", balance: usd0.format(ccTot), monthly_interest: ccInt ? usd0.format(ccInt) : "" } });
+      if (ccInt) document.getElementById("credit-note").textContent = "Estimated interest is balance × APR ÷ 12, if the balance carries over to next month. Balances paid in full each month don't accrue interest.";
+    }
   })();
 
-  document.getElementById("footer").textContent = "Generated by Portfolio Agent on " + fmtDate(parseDate(D.generated)) + ". Prices from Yahoo Finance closing data. Cash, home value and mortgage are as entered.";
+  document.getElementById("footer").textContent = "Generated by Portfolio Agent on " + fmtDate(parseDate(D.generated)) + ". Prices from Yahoo Finance closing data. Cash, home value, mortgage and credit card balances are as entered.";
 
   var rt;
   window.addEventListener("resize", function () {
