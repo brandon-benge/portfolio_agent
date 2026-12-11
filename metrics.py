@@ -168,16 +168,30 @@ def compute_metrics(
     if prev and previous_date:
         d = nw - float(prev.get("net_worth", 0) or 0)
         base = float(prev.get("net_worth", 0) or 0)
-        parts = {
-            "investments": investments - float(prev.get("investments", 0) or 0),
-            "cash and fixed income": stable_total - float(prev.get("stable_value", 0) or 0),
-            "home equity": float(net_worth.get("home_equity", 0) or 0) - float(prev.get("home_equity", 0) or 0),
-        }
-        driver, dv = max(parts.items(), key=lambda kv: abs(kv[1]))
+        when = nice_date(previous_date)
         pct = f" ({d / base * 100:+.1f}%)" if base else ""
-        text = f"{_change(d)}{pct} since {nice_date(previous_date)}"
-        if abs(dv) >= 0.5 and abs(d) >= 0.5:
-            text += f", mostly from {driver} ({_change(dv)})"
+        text = f"{_change(d)}{pct} since {when}"
+        # Every part of net worth, as its own change, so the parts add up to the total.
+        prev_cards = float(prev.get("credit_card_debt", 0) or 0)
+        # Backfilled snapshots have no card balances, so a first balance is not a real change.
+        cards_unrecorded = prev_cards < 0.5
+        moves = [
+            ("Investments", investments - float(prev.get("investments", 0) or 0)),
+            ("Cash and fixed income", stable_total - float(prev.get("stable_value", 0) or 0)),
+            ("Home equity", float(net_worth.get("home_equity", 0) or 0) - float(prev.get("home_equity", 0) or 0)),
+        ]
+        phrases = [(abs(v), f"{name} {'rose' if v > 0 else 'fell'} {_money(abs(v))}")
+                   for name, v in moves if abs(v) >= 0.5]
+        card_move = card_debt - prev_cards
+        if cards_unrecorded and card_debt >= 0.5:
+            phrases.append((card_debt, f"Card balances ({_money(card_debt)}) weren't in the {when} numbers, so they count as new"))
+        elif abs(card_move) >= 0.5:
+            tail = "" if cards_carry_balance else " (paid in full monthly)"
+            phrases.append((abs(card_move), f"Card balances are {_money(abs(card_move))} {'higher' if card_move > 0 else 'lower'} this statement{tail}"))
+        phrases.sort(key=lambda p: -p[0])
+        if abs(d) >= 0.5 and phrases:
+            parts = [p for _, p in phrases[:4]]
+            text += ". " + "; ".join([parts[0]] + [p[0].lower() + p[1:] for p in parts[1:]])
         highlights.append({"bold": f"Net worth is {_money(nw)},", "text": text + ".", "status": None})
     else:
         highlights.append({"bold": f"Net worth is {_money(nw)}.", "text": "Changes will show from the next report.", "status": None})
