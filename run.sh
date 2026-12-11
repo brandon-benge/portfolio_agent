@@ -31,7 +31,7 @@ fi
 source "$VENV_PATH/bin/activate"
 
 # Check if required packages are installed, if not install them
-python -c "import yfinance" 2>/dev/null
+python -c "import yfinance, yaml, pandas, matplotlib, PIL, gspread, openpyxl" 2>/dev/null
 if [ $? -ne 0 ]; then
     echo "Installing required packages..."
     pip install -r requirements.txt
