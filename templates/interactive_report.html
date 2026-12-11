@@ -157,7 +157,7 @@ __STATIC_VIEW__
 
   <section class="js-only" id="accounts" aria-labelledby="h-acct">
     <h2 id="h-acct">Your accounts</h2>
-    <div class="sub">Where the money is. Click a provider to open its website in a new tab and check the live balance.</div>
+    <div class="sub">Every account: provider, type and owner. Click one to open its website in a new tab and check the live balance.</div>
     <div class="accounts" id="accounts-list"></div>
     <div class="caveat" id="accounts-missing"></div>
   </section>
@@ -545,33 +545,28 @@ __STATIC_VIEW__
 
   // ---------- Your accounts ----------
   (function accounts() {
-    var byPlat = {};
-    function add(name, v, kind) {
-      var k = String(name).trim().toLowerCase();
-      byPlat[k] = byPlat[k] || { name: String(name).trim(), value: 0, kinds: {} };
-      byPlat[k].value += v; byPlat[k].kinds[kind] = true;
-    }
-    D.holdings.forEach(function (h) { add(h.platform, h.value, "investments"); });
-    D.stable.forEach(function (c) { add(c.platform, c.value, "cash"); });
-    var cards = Object.keys(byPlat).map(function (k) { return byPlat[k]; }).sort(function (a, b) { return b.value - a.value; });
+    // One card per account (provider + type + owner), built in Python.
+    var cards = (D.accounts || []).map(function (a) {
+      return { name: a.name, value: a.value, url: a.url || null, note: [a.owner, a.detail].filter(Boolean).join(" · "), isAccount: true };
+    });
     (D.credit_cards || []).forEach(function (c) {
-      cards.push({ name: c.name, value: -c.balance, url: c.url || null, note: "credit card owed" + (c.url ? "" : " · no link set") });
+      cards.push({ name: c.name, value: -c.balance, url: c.url || null, note: "credit card owed" });
     });
     D.properties.forEach(function (p) {
-      if (p.mortgage_url || p.mortgage_balance) cards.push({ name: p.name + " mortgage", value: -p.mortgage_balance, url: p.mortgage_url, note: "owed" });
-      if (p.url) cards.push({ name: p.name + " value estimate", value: p.value, url: p.url, note: "estimated value" });
+      if (p.mortgage_url || p.mortgage_balance) cards.push({ name: (p.name || "Home") + " mortgage", value: -p.mortgage_balance, url: p.mortgage_url, note: "owed" });
+      if (p.url) cards.push({ name: (p.name || "Home") + " value estimate", value: p.value, url: p.url, note: "estimated value" });
     });
     var list = document.getElementById("accounts-list"), missing = [];
     cards.forEach(function (c) {
-      var url = c.url !== undefined ? safeUrl(c.url) : platformUrl(c.name);
+      var url = safeUrl(c.url);
       var card = url ? el("a", { class: "acct", href: url, target: "_blank", rel: "noopener noreferrer" }) : el("div", { class: "acct" });
       card.appendChild(el("div", { class: "a-name" }, c.name));
       card.appendChild(el("div", { class: "a-val" }, (c.value < 0 ? "−" : "") + usd0.format(Math.abs(c.value))));
-      card.appendChild(el("div", { class: "a-note" }, c.note || Object.keys(c.kinds).join(" & ") + (url ? "" : " · no link set")));
+      card.appendChild(el("div", { class: "a-note" }, c.note + (url ? "" : " · no link set")));
       list.appendChild(card);
-      if (!url && !c.note) missing.push(c.name);
+      if (!url && c.isAccount) missing.push(c.name);
     });
-    if (missing.length) document.getElementById("accounts-missing").textContent = "No link set for " + missing.join(", ") + ". Add a Link for them in the Sheet (or platform_links in params.yaml).";
+    if (missing.length) document.getElementById("accounts-missing").textContent = "No link set for " + missing.join(", ") + ". Add a Link on one of their rows in the Sheet.";
   })();
 
   // ---------- Investments explorer ----------

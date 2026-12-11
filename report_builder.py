@@ -215,39 +215,38 @@ def build_credit_cards_html(credit_cards: List[Dict]) -> str:
 
 
 def build_accounts_html(
-    platforms: List[str],
-    links: Dict[str, str],
+    accounts: List[Dict],
     properties: List[Dict],
     credit_cards: Optional[List[Dict]] = None,
 ) -> str:
-    """A row of links to every provider holding money, for quick access."""
-    items = []
-    missing = []
-    for name in platforms:
-        url = link_for(name, links)
-        if url:
-            items.append(html_link(name, url))
-        else:
-            missing.append(name)
+    """Every account (provider + type + owner) with its value and a link, for quick access."""
+    import html as _html
+    rows, missing = "", []
+    for a in accounts:
+        sub = " · ".join(x for x in (_html.escape(a.get("owner") or ""), _html.escape(a.get("detail") or "")) if x)
+        rows += (f"<tr><td style='{TD}'>{_cell_with_sub(html_link(a['name'], a.get('url')), sub)}</td>"
+                 f"<td style='{TD_NUM}'>${a['value']:,.0f}</td></tr>")
+        if not a.get("url"):
+            missing.append(a["name"])
     for c in credit_cards or []:
-        if c.get("url"):
-            items.append(html_link(c["name"], c["url"]))
+        rows += (f"<tr><td style='{TD}'>{_cell_with_sub(html_link(c['name'], c.get('url')), 'credit card')}</td>"
+                 f"<td style='{TD_NUM}'>-${c['balance']:,.0f}</td></tr>")
     for p in properties:
-        if p.get("mortgage_url"):
-            items.append(html_link(f"{p['name']} mortgage", p["mortgage_url"]))
+        name = p.get("name") or "Home"
+        if p.get("mortgage_url") or p.get("mortgage_balance"):
+            rows += (f"<tr><td style='{TD}'>{_cell_with_sub(html_link(name + ' mortgage', p.get('mortgage_url')), 'owed')}</td>"
+                     f"<td style='{TD_NUM}'>-${float(p.get('mortgage_balance') or 0):,.0f}</td></tr>")
         if p.get("url"):
-            items.append(html_link(f"{p['name']} value estimate", p["url"]))
-    if not items and not missing:
+            rows += (f"<tr><td style='{TD}'>{_cell_with_sub(html_link(name + ' value estimate', p.get('url')), 'estimated value')}</td>"
+                     f"<td style='{TD_NUM}'>${float(p.get('value') or 0):,.0f}</td></tr>")
+    if not rows:
         return ""
-    html_out = "<h2>Your Accounts</h2><div style='line-height:2;'>" + " &nbsp;&middot;&nbsp; ".join(items) + "</div>"
+    out = (f"<h2>Your Accounts</h2><table cellpadding='6' cellspacing='0' style='{TABLE}'>"
+           f"<tr><th style='{TH}'>Account</th><th style='{TH_NUM}'>Value</th></tr>{rows}</table>")
     if missing:
-        import html as _html
-        html_out += (
-            f"<div style='{NOTE}'>No link set for: "
-            + ", ".join(_html.escape(str(m)) for m in missing)
-            + ". Add a Link for them in the Sheet (or platform_links in params.yaml).</div>"
-        )
-    return html_out
+        out += (f"<div style='{NOTE}'>No link set for: " + ", ".join(_html.escape(m) for m in missing)
+                + ". Add a Link on one of their rows in the Sheet.</div>")
+    return out
 
 
 def build_changes_html(previous_date: str, changes_df: Optional[pd.DataFrame], limit: int = 10, links: Optional[Dict[str, str]] = None) -> str:
@@ -292,6 +291,7 @@ def build_html_summary(
     interactive_filename: Optional[str] = None,
     links: Optional[Dict[str, str]] = None,
     credit_cards: Optional[List[Dict]] = None,
+    accounts: Optional[List[Dict]] = None,
 ) -> str:
     """Build the HTML summary for the email report.
 
@@ -316,12 +316,10 @@ def build_html_summary(
     html = ""
     if net_worth is not None:
         html += build_net_worth_html(net_worth, properties or [], previous_date, previous_net_worth, interactive_filename, credit_cards)
-    platforms: List[str] = []
-    for frame in (holdings_df, non_stock_df):
-        if frame is not None and not frame.empty and "platform" in frame.columns:
-            platforms += [str(p) for p in frame["platform"].dropna().unique()]
-    platforms = sorted(set(platforms), key=str.lower)
-    html += build_accounts_html(platforms, links or {}, properties or [], credit_cards)
+    if accounts is None:
+        from links import build_accounts
+        accounts = build_accounts(holdings_df, non_stock_df, None, links)
+    html += build_accounts_html(accounts, properties or [], credit_cards)
     if previous_date is not None and changes_df is not None:
         html += build_changes_html(previous_date, changes_df, links=links)
     html += summary_block + f"""

@@ -57,6 +57,7 @@ def build_report_data(
     net_worth_history: pd.DataFrame,
     platform_links: Optional[Dict[str, str]] = None,
     credit_cards: Optional[List[Dict[str, Any]]] = None,
+    accounts: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     holdings = holdings_df.copy()
     if previous_holdings is not None and not previous_holdings.empty:
@@ -101,6 +102,7 @@ def build_report_data(
         "properties": properties,
         "links": platform_links or {},
         "credit_cards": credit_cards or [],
+        "accounts": accounts or [],
         "history": {
             "net_worth": _records(net_worth_history, list(net_worth_history.columns)),
             "holdings": _records(holdings_history, ["date", "symbol", "platform", "type", "owner", "units", "value"]),
@@ -198,23 +200,18 @@ def build_static_view(data: Dict[str, Any]) -> str:
         f"<div class='caveat'>Home: {_usd(nw.get('home_value'))} value − {_usd(nw.get('mortgage_balance'))} mortgage.</div>"
         "</section>")
 
-    # Accounts
-    totals: Dict[str, Dict[str, Any]] = {}
-    for h in data.get("holdings") or []:
-        k = str(h.get("platform", "")).strip()
-        totals.setdefault(k.lower(), {"name": k, "value": 0.0})["value"] += float(h.get("value") or 0)
-    for c in data.get("stable") or []:
-        k = str(c.get("platform", "")).strip()
-        totals.setdefault(k.lower(), {"name": k, "value": 0.0})["value"] += float(c.get("value") or 0)
-    items = [(_link(t["name"], _link_for(t["name"], links)), _usd(t["value"]))
-             for t in sorted(totals.values(), key=lambda t: -t["value"])]
+    # Accounts: one row per account (provider + type + owner)
+    items = []
+    for a in data.get("accounts") or []:
+        sub = " · ".join(_e(x) for x in (a.get("owner"), a.get("detail")) if x)
+        items.append((_two_line(_link(a.get("name"), a.get("url")), sub), _usd(a.get("value"))))
     for c in data.get("credit_cards") or []:
-        items.append((_link(c.get("name"), c.get("url")) + " <span class='cell-sub'>card</span>", _usd(-float(c.get("balance") or 0))))
+        items.append((_two_line(_link(c.get("name"), c.get("url")), "credit card"), _usd(-float(c.get("balance") or 0))))
     for p in data.get("properties") or []:
         if p.get("mortgage_url") or p.get("mortgage_balance"):
-            items.append((_link(f"{p.get('name') or 'Home'} mortgage", p.get("mortgage_url")), _usd(-float(p.get("mortgage_balance") or 0))))
+            items.append((_two_line(_link(f"{p.get('name') or 'Home'} mortgage", p.get("mortgage_url")), "owed"), _usd(-float(p.get("mortgage_balance") or 0))))
         if p.get("url"):
-            items.append((_link(f"{p.get('name') or 'Home'} value estimate", p.get("url")), _usd(p.get("value"))))
+            items.append((_two_line(_link(f"{p.get('name') or 'Home'} value estimate", p.get("url")), "estimated value"), _usd(p.get("value"))))
     rows_html = "".join(f"<tr><td>{a}</td><td class='num'>{b}</td></tr>" for a, b in items)
     out.append("<section><h2>Your accounts</h2><div class='sub'>Tap a name to open its website.</div>"
                f"<div class='table-wrap'><table><tbody>{rows_html}</tbody></table></div></section>")

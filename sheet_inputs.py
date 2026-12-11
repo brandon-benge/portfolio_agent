@@ -262,7 +262,8 @@ def parse_tables(sheets: Dict[str, pd.DataFrame], path: str) -> Dict[str, Any]:
         cash["rate_of_return"] = [_rate_to_multiplier(r) for r in rates]
         for col in ["type", "owner"]:
             cash[col] = cash[col].fillna("").astype(str) if col in cash.columns else ""
-        stable = cash[["platform", "rate_of_return", "current_value", "type", "owner"]].reset_index(drop=True)
+        keep = ["platform", "rate_of_return", "current_value", "type", "owner"] + (["url"] if "url" in cash.columns else [])
+        stable = cash[keep].reset_index(drop=True)
 
     real_estate: List[Dict[str, Any]] = []
     home_raw = _find_sheet(sheets, HOME)
@@ -421,7 +422,8 @@ def write_workbook(
         ("Cash & Fixed Income: savings, CDs, etc. Update Current Value before each run. Annual Growth % is used for the retirement projection.", False),
         ("Home: estimated value and remaining mortgage. Update them when you get a new estimate or statement. Links are optional.", False),
         ("Link columns (optional): the provider's website, which becomes a clickable link in the email and the interactive report.", False),
-        ("   On Stocks, one link per provider is enough: put it on any one row for that provider.", False),
+        ("   Each provider + type + owner is listed as its own account (e.g. Merrill IRA, Merrill Roth-IRA). An account uses the Link on any of its rows;", False),
+        ("   without one, it uses any Link given for the same provider. So one link per provider is enough, and you can add more where accounts differ.", False),
         ("Credit Cards: current balance owed on each card (as a positive number). It counts against net worth. APR % and Link are optional.", False),
         ("", False),
         ("Extra columns (like Notes), blank rows and extra tabs are ignored.", False),

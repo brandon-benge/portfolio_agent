@@ -224,7 +224,7 @@ Balances count against net worth. The email and interactive report show each car
 
 ### Links to your providers
 
-- **Option A:** the *Link* column on the **Stocks** and **Cash & Fixed Income** tabs. On Stocks, one link per provider is enough: put it on any one row for that provider. (A **Providers** tab from an older Sheet is still read, but you can delete it once the Link columns are filled in.)
+- **Option A:** the *Link* column on the **Stocks** and **Cash & Fixed Income** tabs. (A **Providers** tab from an older Sheet is still read, but you can delete it once the Link columns are filled in.)
 - **Option B:** in `params.yaml`:
   ```yaml
   platform_links:
@@ -232,7 +232,7 @@ Balances count against net worth. The email and interactive report show each car
     Vanguard: https://investor.vanguard.com/
   ```
 
-Provider names must match the *platform* in your holdings (case doesn't matter). A home entry can also have a `url` (a home-value estimate page) and a `mortgage_url` (your mortgage servicer). Links appear in the email's "Your Accounts" list and tables, and in the interactive report. Providers without a link are still listed, so you can see what's missing. Only `http://` and `https://` links are accepted. Use the address you'd type yourself, not one copied from an email.
+"Your Accounts" lists each **account** separately: provider + type + owner, e.g. *Merrill IRA*, *Merrill Roth-IRA*, *Merrill Stock*, *Vanguard ETF* (one per owner) and each cash row. An account uses the Link on any of its rows. Without one, it uses any Link given for the same provider. So one link per provider is enough, and you can add a different link where an account has its own page. In Option B, a `link` column in the CSV files works the same way, and `platform_links` names must match the *platform* in your holdings (case doesn't matter). A home entry can also have a `url` (a home-value estimate page) and a `mortgage_url` (your mortgage servicer). Links appear in the email's "Your Accounts" list and tables, and in the interactive report. Providers without a link are still listed, so you can see what's missing. Only `http://` and `https://` links are accepted. Use the address you'd type yourself, not one copied from an email.
 
 ### History and the interactive report
 
